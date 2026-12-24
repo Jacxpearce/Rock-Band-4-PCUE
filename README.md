@@ -64,6 +64,8 @@ game, add-ons, saves and settings. Turn on beta versions there to get pre-releas
 
 - **Up to four players**, each with their own instrument (Guitar, Drums or Vocals) and their own controller: pick
   which player each controller is.
+- **A profile for each player:** make profiles with the avatar at the top right, then give each controller's player
+  theirs under Controls > Profile. Each profile has its own name, saves and trophies in the game.
 - **Remap any controller**, and calibrate whammy and tilt.
 - **Keyboard as a guitar** for player 1: frets, solo frets, strum, whammy, Overdrive and Pause, all remappable, and a
   switch to turn the keyboard off. Vocals, guitar and drums each keep their own keys.
@@ -114,7 +116,7 @@ game, add-ons, saves and settings. Turn on beta versions there to get pre-releas
   texture sharpness and HDR. RB4.exe's own renderer draws the game: no PS4 graphics emulation.
 - **Trophies:** unlock in game, and show on the launcher's Trophies tab.
 - **Discord status:** your profile shows *Playing Rock Band 4* with the song and artist.
-- **Your name in the game:** the launcher's profile name is player 1's.
+- **Your name in the game:** each player's profile name; player 1 plays with the launcher's current profile.
 - **Quit from the main menu:** hold B (Circle) for 3 seconds for a "Quit the game?" prompt.
 - **No store button:** **Get More Songs** is gone from the main menu, since the PlayStation Store doesn't exist on PC.
 - **Fixed: a black screen with sound** on some starts, when the game's renderer found no free memory near the game.

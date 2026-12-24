@@ -87,6 +87,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $user 'users.json'))) {
     }
 }
 
+# A profile the launcher made since: its saves (user\home\<profile>) as they are now, once.
+$homes = Join-Path $Game 'user\home'
+if (Test-Path -LiteralPath $homes) {
+    foreach ($from in Get-ChildItem -LiteralPath $homes -Directory) {
+        $to = Join-Path (Join-Path $user 'home') $from.Name
+        if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $from.FullName -Destination $to -Recurse -Force }
+    }
+}
+
 if ($player.steam -and -not $NoStart) {
     Start-Steam
     if ($Hidden) { Write-Host 'Waiting for the connection to your friend.' }

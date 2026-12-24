@@ -1046,6 +1046,12 @@ struct Texts {
   const char* controls_player_desc =
       "Which player this controller is in the game. Giving it a player another controller had moves that one to the "
       "next free player.";
+  const char* controls_profile = "Profile";
+  const char* controls_profile_none = "None";
+  const char* controls_profile_desc =
+      "Whose profile player %s plays with: the name in the game, the saves and the trophies. Profiles another player has "
+      "are not listed. Make more with the avatar at the top.";
+  const char* profiles_players = "Player 1 plays with the current profile. Give players 2 to 4 theirs in Controls.";
   const char* controls_instrument_desc = "What player %s plays in the game: Vocals (a controller), Guitar or Drums.";
   const char* controls_auto_strum_desc = "On, pressing a fret plays the note: no strumming needed.";
   const char* controls_auto_strum_guitar = "Only for a player who plays Guitar.";
