@@ -67,8 +67,8 @@ Up to **four players**, each with their own controller and instrument. Set them 
 
 | Play with | |
 |---|---|
-| **Controllers** | Buttons can be remapped. |
-| **Guitars** | Solo frets, whammy and tilt, with calibration for whammy and tilt. PS3 and Wii Rock Band guitars and PS3 Guitar Hero guitars work plugged in: choose Guitar as the instrument. |
+| **Controllers** | Buttons can be remapped. Playing guitar, songs can have their own buttons, apart from the menus. |
+| **Guitars** | Solo frets, whammy and tilt, with calibration for whammy and tilt. PS3 and Wii Rock Band guitars and PS3 Guitar Hero guitars work plugged in: choose Guitar as the instrument. The PS4 Stratocaster and Jaguar work over Bluetooth. |
 | **Drums** | Drum kits and MIDI kits, Pro Drums included. |
 | **Vocals** | Choose the microphone and check its level. |
 | **Keyboard** | Guitar, drums and vocals each keep their own keys. Up to four players can share one keyboard. |
@@ -91,6 +91,8 @@ Up to **four players**, each with their own controller and instrument. Set them 
 
 - **Low latency audio** (Settings → General): the game takes your audio device for itself, so the sound comes sooner.
   Calibrate the audio again after changing it. **Output device** picks where it plays.
+- **Surround sound:** 5.1 and 7.1 play when the device is set up as surround in Windows' sound settings, with low latency
+  audio off.
 
 ## Options in the Start menu
 
@@ -138,6 +140,7 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   songs, with character moods, camera cuts and lip-sync.
 - **Song sources:** the song list shows where each song comes from, such as Rock Band DLC by game, Rock Band Network,
   Guitar Hero by game, Fortnite Festival, Clone Hero, or a source you choose.
+- **Song search:** type on your keyboard. Backspace deletes, and Enter finishes.
 - **Lyrics on screen** (Settings → General): karaoke while you play, for songs with vocals.
 - **Song title stays on screen** (Settings → General): the title and artist, for the whole song.
 - **Custom characters:** add Guitar Hero World Tour: Definitive Edition character mods on the **Mods** tab, about ten at
@@ -151,25 +154,26 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Your name in the game** is the launcher's profile name.
 - **On-screen buttons** show the fret colors, or the buttons of your controller.
 - **Main menu:** Quit Game is at the bottom, and Get More Songs is gone, since there is no PlayStation Store on PC.
-- **Saves and logs** are in `user\` and `logs\` next to the game.
+- **Everything of yours** is in `user\` next to the game: saves, characters, online accounts and backups. An older
+  version's `userdata\` is moved there. Logs are in `logs\`.
 
 ## Tips
 
 - Drop files on the launcher's window: `.pkg` add-ons and song folders on the DLC tab, character mods on the Mods tab.
 - If converted songs don't show their source, use **Rebuild Song Cache** in the game.
 - Rename any source with a line in `rb4_sources.txt` next to the game, for example `rb1_dlc = Rock Band DLC`.
-- If a conversion fails, the DLC tab shows why. Its full output is in `userdata\Convert\`.
+- If a conversion fails, the DLC tab shows why. Its full output is in `user\Convert\`.
 
 ## Found a problem?
 
 Ask on [Discord](https://discord.gg/GzQ2yq6QhM) or [open an issue](https://github.com/Jacxpearce/Rock-Band-4-PC/issues).
-Say what you were doing, and attach the logs from that session, from `logs\` next to the game: `RB4Native.log` (the game)
+Say what you were doing, and attach the logs from that session, from `logs\` next to the game: `RB4.log` (the game)
 and `launcher_*.log` (the launcher).
 
 **Known issues**
 
 - **Ray tracing:** shadows can look blocky or grainy.
-- **PS3 and Wii guitars** are new. If yours isn't seen, send the launcher's log.
+- **PS3 and Wii guitars, and PS4 guitars over Bluetooth,** are new. If yours isn't seen, send the launcher's log.
 - **Online:** four players and vocals haven't been tested. Leaderboards, crews and the store aren't there.
 - The first songs after an update can stutter while shaders compile again.
 - Moving between some song previews in the song list can crash the game (seen from *Beetlebum* to *Lithium*).

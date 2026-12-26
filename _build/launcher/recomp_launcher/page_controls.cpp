@@ -221,6 +221,16 @@ Sources DeviceSources(std::string_view text, std::string_view device_text, std::
   return sources;
 }
 
+// Rock Band 4's gamepad_strum_song_binds: gamepad_device_remap's format, a controller playing guitar's layout in a song
+// where it is not the menus' (`menus`). RB4.exe reads it (controller_remap.cpp).
+Sources SongSources(std::string_view text, const Sources& menus, std::string_view key) {
+  Sources sources = menus;
+  ForEachPiece(text, ';', [&](std::string_view section) {
+    if (IsSectionOf(section, key)) ApplyEntries(section.substr(section.rfind(':') + 1), sources);
+  });
+  return sources;
+}
+
 // gamepad_device_remap with the controller `key`'s section replaced by one holding what `sources` changes from `base`
 // (its type's layout); none when nothing does.
 std::string WithDeviceLayout(std::string_view device_text, std::string_view key, const Sources& sources,
@@ -472,7 +482,7 @@ std::vector<Pad> ConnectedPads() {
     const char* name = SDL_GetGamepadNameForID(ids[i]);
     pad.name = name && *name ? name : "";
     pad.type = SDL_GetGamepadTypeForID(ids[i]);
-    pad.kind = SDL_GetJoystickTypeForID(ids[i]);
+    pad.kind = KindOf(ids[i]);
     pads.push_back(std::move(pad));
   }
   SDL_free(ids);
@@ -865,8 +875,9 @@ bool App::OnPadCapture(const SDL_Event& event) {
   }
 }
 
-void App::StartPadListen(SDL_JoystickID id, int control) {
+void App::StartPadListen(SDL_JoystickID id, int control, bool song) {
   StopListening();
+  pad_listen_song_ = song;
   pad_listen_ = control;
   pad_listen_id_ = id;
   listen_started_ = std::chrono::steady_clock::now();
@@ -901,7 +912,8 @@ void App::AssignPad(int input) {
   std::string type = TypeKey(SDL_GetGamepadTypeForID(pad_listen_id_));
   const std::string key = PadKey(pad_listen_id_);
   const std::string& remap = settings_.o.gamepad_remap;
-  Sources sources = DeviceSources(remap, settings_.o.device_remap, type, key);
+  const Sources menus = DeviceSources(remap, settings_.o.device_remap, type, key);
+  Sources sources = pad_listen_song_ ? SongSources(settings_.o.strum_song_binds, menus, key) : menus;
   int control = pad_listen_;
   int old = PrimaryInput(sources[size_t(control)]);
   if (sources[size_t(control)] != Bit(input)) {
@@ -916,13 +928,17 @@ void App::AssignPad(int input) {
       sources[size_t(control)] |= kDefaultSources[size_t(control)];
     }
     // A control back on its usual button gets all its usual inputs again (A's Elite paddle with South).
-    Sources base = SourcesFor(remap, type, false);
+    Sources base = pad_listen_song_ ? menus : SourcesFor(remap, type, false);
     for (int c = 0; c < kControls; ++c) {
       if (PrimaryInput(sources[size_t(c)]) == PrimaryInput(base[size_t(c)])) {
         sources[size_t(c)] = base[size_t(c)];
       }
     }
-    settings_.o.device_remap = WithDeviceLayout(settings_.o.device_remap, key, sources, SourcesFor(remap, type, true));
+    if (pad_listen_song_) {
+      settings_.o.strum_song_binds = WithDeviceLayout(settings_.o.strum_song_binds, key, sources, menus);
+    } else {
+      settings_.o.device_remap = WithDeviceLayout(settings_.o.device_remap, key, sources, SourcesFor(remap, type, true));
+    }
     Changed();
   }
   StopListening();
@@ -2330,7 +2346,7 @@ void App::PadControlRows(const ControlDevice& device, std::vector<ControlRow>& r
     const int def = PrimaryInput(base[size_t(control)]);
     row.default_text = def >= 0 ? LabelOf(def, type).text : std::string(t_.unbound);
     if (row.default_text.empty() && def >= 0) row.default_text = t_.pad_buttons[12];
-    if (pad_listen_ == control && pad_listen_id_ == id) row.listening = 0;
+    if (pad_listen_ == control && pad_listen_id_ == id && !pad_listen_song_) row.listening = 0;
     row.listen = [this, id, control](int) { StartPadListen(id, control); };
     row.clear = [this, id, control, type_key, key](int) {
       const std::string& remap_now = settings_.o.gamepad_remap;
@@ -2472,6 +2488,47 @@ void App::PadControlRows(const ControlDevice& device, std::vector<ControlRow>& r
     xbox_rows();
     return;
   }
+  // Its player plays guitar: the game's functions on a layout of their own, each on the menus' button until changed.
+  {
+    const Sources song = SongSources(settings_.o.strum_song_binds, sources, key);
+    start_section(t_.section_song);
+    for (const game::GameControlGroup& controls : game::GameControlsFor(language_)) {
+      bool started = false;
+      for (const game::GameControl& control : controls.controls) {
+        const Bind bind = Bind(control.bind);
+        const int c = ControlOf(control.bind);
+        if (c < 0 || bind == Bind::kRightShoulder || bind == Bind::kStart || bind == Bind::kBack) continue;  // the menus' only
+        if (!started) start_group(controls.title);
+        started = true;
+        ControlRow row;
+        row.kind = ControlRow::Kind::kBind;
+        row.id = "song:" + std::to_string(c);
+        row.label = control.name;
+        row.dot = *control.chip ? 0 : Hex(control.chip_color);
+        row.desc = Format(t_.bind_desc_button, control.name);
+        row.affects = t_.swap_nav;
+        const int input = PrimaryInput(song[size_t(c)]);
+        row.slots.push_back(input >= 0 ? SlotOf(LabelOf(input, type)) : ControlSlot{});
+        const int def = PrimaryInput(sources[size_t(c)]);
+        row.default_text = def >= 0 ? LabelOf(def, type).text : std::string(t_.unbound);
+        if (row.default_text.empty() && def >= 0) row.default_text = t_.pad_buttons[12];
+        if (pad_listen_ == c && pad_listen_id_ == id && pad_listen_song_) row.listening = 0;
+        row.listen = [this, id, c](int) { StartPadListen(id, c, true); };
+        row.clear = [this, c, type_key, key](int) {
+          const Sources menus = DeviceSources(settings_.o.gamepad_remap, settings_.o.device_remap, type_key, key);
+          Sources now = SongSources(settings_.o.strum_song_binds, menus, key);
+          now[size_t(c)] = 0;
+          settings_.o.strum_song_binds = WithDeviceLayout(settings_.o.strum_song_binds, key, now, menus);
+          Changed();
+        };
+        push(std::move(row));
+      }
+    }
+    start_section(t_.section_menus);
+    start_group(t_.group_buttons, t_.nav_note);
+    xbox_rows();
+    return;
+  }
 #endif
   // A controller playing guitar or drums (GXNova, Gustavo 2026-12-11): in a song its own buttons (the SDK's
   // gamepad_song_binds on Guitar Hero III's layout, gamepad_strum_song_binds strummed, gamepad_drum_song_binds), in the
@@ -2602,6 +2659,7 @@ void App::ResetControlDevice(const ControlDevice& device) {
                                       SourcesFor(o.gamepad_remap, type_key, true));
 #ifdef GAME_PS4_TITLE_ID
     o.drum_song_binds = WithSongTokens(o.drum_song_binds, key, DefaultSongTokens(kSetDrums), kSetDrums);
+    o.strum_song_binds = WithDeviceLayout(o.strum_song_binds, key, Sources{}, Sources{});  // no section of its own
 #endif
     if (game::kHasGh3PadLayout) {
       o.song_binds = WithSongTokens(o.song_binds, key, DefaultSongTokens());

@@ -89,6 +89,10 @@ int XboxOneGuitarTilt(SDL_JoystickID id);
 inline constexpr int kXboxOneGuitarTiltRest = 0x00;
 inline constexpr int kXboxOneGuitarTiltFull = 0xD0;
 
+// What SDL takes a controller for; Rock Band 4's own PS4 guitars are guitars over Bluetooth too, where they do not
+// answer SDL.
+SDL_JoystickType KindOf(SDL_JoystickID id);
+
 // A PS4 or PS5 Rock Band guitar SDL reads through its PlayStation drivers, as the SDK's IsPlayStationRockBandGuitar
 // judges it (GHWoRRecomp issue #23): its tilt is the accelerometer's X (its report's byte over 255 times g; SDL also
 // gives it as the right shoulder past 0xF0), and its pickup selector is on the right stick's Y.
