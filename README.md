@@ -86,6 +86,7 @@ Up to **four players**, each with their own controller and instrument. Set them 
 - Pads can also be menu buttons, and cymbals can have buttons or keys of their own.
 - Each pad can have its own lightest hit, and hits that one pad sets off on another can be ignored.
 - **Expert+:** converted Clone Hero songs with notes for a second kick pedal get an Expert+ row under Expert.
+  Their original drum chart is kept with the converted song, so it still works in a copied add-on.
 
 **Sound**
 
