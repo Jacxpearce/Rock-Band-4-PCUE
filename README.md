@@ -10,7 +10,7 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.2.6**
+**Latest version: 1.2.8**
 
 [Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
@@ -140,6 +140,7 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   songs, with character moods, camera cuts and lip-sync.
 - **Song sources:** the song list shows where each song comes from, such as Rock Band DLC by game, Rock Band Network,
   Guitar Hero by game, Fortnite Festival, Clone Hero, or a source you choose.
+- **Charter:** the chosen song shows who charted it, between the artist and your score.
 - **Song search:** type on your keyboard. Backspace deletes, and Enter finishes.
 - **Lyrics on screen** (Settings → General): karaoke while you play, for songs with vocals.
 - **Song title stays on screen** (Settings → General): the title and artist, for the whole song.

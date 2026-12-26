@@ -587,10 +587,14 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
                     launcher::LogText(game_arguments).c_str());
       // Online (the Online tab's switch): for the game only, taken back once it is started.
       const std::filesystem::path online = app.OnlineUserFolder();
+      const wchar_t* band = app.BandRole();
       if (!online.empty()) launcher::Log("Play: online");
+      if (band) launcher::Log("Play: Local Band, %s", launcher::LogText(band).c_str());
       SetEnvironmentVariableW(L"RB4_USER_DIR", online.empty() ? nullptr : online.c_str());
+      SetEnvironmentVariableW(L"RB4_LOCAL_BAND", band);
       const bool started = found && game.Start(exe, launcher::GameCommandLine(exe) + game_arguments);
       SetEnvironmentVariableW(L"RB4_USER_DIR", nullptr);
+      SetEnvironmentVariableW(L"RB4_LOCAL_BAND", nullptr);
       if (started) {
         launcher::Log("the game runs (process %u)", game.id());
         game_started_at = SDL_GetTicks();

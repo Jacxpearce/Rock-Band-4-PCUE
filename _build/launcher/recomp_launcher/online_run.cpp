@@ -99,7 +99,10 @@ bool OnlineRun::Running() {
 std::filesystem::path OnlineRun::Ready() {
   if (!Running()) return {};
   std::ifstream file(ready_file_, std::ios::binary);
-  const std::string path((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  std::string path, role;
+  std::getline(file, path);
+  std::getline(file, role);
+  host_ = role == "host";
   return std::filesystem::path(std::u8string(path.begin(), path.end()));
 }
 

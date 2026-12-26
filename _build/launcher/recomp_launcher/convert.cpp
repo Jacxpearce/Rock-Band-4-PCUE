@@ -54,6 +54,28 @@ std::string Trim(std::string text) {
   return text.substr(first, text.find_last_not_of(space) - first + 1);
 }
 
+// A charter's name without its colors ("<color=#FF0000>Name</color>") and quotes, 60 letters at most.
+std::string CharterName(const std::string& written) {
+  std::string name;
+  for (size_t i = 0; i < written.size(); ++i) {
+    if (written[i] == '<') {
+      const size_t end = written.find('>', i);
+      if (end != std::string::npos) {
+        i = end;
+        continue;
+      }
+    }
+    const unsigned char c = static_cast<unsigned char>(written[i]);
+    if (c >= 0x20 && c != '"') name += written[i];
+  }
+  if (name.size() > 60) {
+    size_t cut = 60;
+    while (cut > 0 && (static_cast<unsigned char>(name[cut]) & 0xC0) == 0x80) --cut;
+    name.resize(cut);
+  }
+  return Trim(name);
+}
+
 // song.ini's [song] section (Phase Shift's format; "[Song]" in some), its name and artist.
 void ReadSongIni(const fs::path& ini, ConvertSource& source) {
   std::ifstream in(ini, std::ios::binary);
@@ -76,6 +98,7 @@ void ReadSongIni(const fs::path& ini, ConvertSource& source) {
     const std::string value = Trim(line.substr(equals + 1));
     if (key == "name" && !value.empty()) source.title = value;
     if (key == "artist") source.artist = value;
+    if (key == "charter" || (key == "frets" && source.charter.empty())) source.charter = CharterName(value);
   }
 }
 
@@ -110,6 +133,7 @@ bool ReadSngHeader(const fs::path& sng, ConvertSource& source) {
     value = Trim(value);
     if (key == "name" && !value.empty()) source.title = value;
     if (key == "artist") source.artist = value;
+    if (key == "charter" || (key == "frets" && source.charter.empty())) source.charter = CharterName(value);
   }
   return true;
 }
@@ -488,6 +512,17 @@ int RunOnyx(const fs::path& onyx, const std::vector<fs::path>& paths, const std:
 }
 
 }  // namespace
+
+void WriteCharter(const fs::path& addon, const std::string& charter) {
+  if (charter.empty()) return;
+  const fs::path file = addon / "charter.txt";
+  std::string now;
+  {
+    std::ifstream in(file, std::ios::binary);
+    std::getline(in, now);
+  }
+  if (now != charter) std::ofstream(file, std::ios::binary | std::ios::trunc) << charter;
+}
 
 std::vector<ConvertSource> FindConvertSources(const fs::path& path) {
   std::vector<ConvertSource> out;
@@ -1035,6 +1070,7 @@ void Conversion::RunForgeTool(fs::path forgetool, fs::path work, fs::path output
       SetSong(i, SongState::kFailed, {}, error);
       return;
     }
+    WriteCharter(song, source.charter);
     std::lock_guard install(install_mutex);  // one song at a time into the add-ons folder
     // Copied as <name>.part first, so that the DLC page never reads a song half written; a song converted again
     // replaces its earlier folder, wherever it was. Each song goes in its source's folder (addcont\CUSA02084\Hazbin
