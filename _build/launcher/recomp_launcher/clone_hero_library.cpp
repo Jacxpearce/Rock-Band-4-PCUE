@@ -253,6 +253,14 @@ CloneHeroScan ScanCloneHero(const fs::path& exe_dir) {
   return scan;
 }
 
+std::vector<std::pair<std::string, std::string>> CloneHeroMadeSongs(const fs::path& exe_dir) {
+  std::vector<std::pair<std::string, std::string>> made;
+  for (const auto& [song, entry] : LoadIndex(exe_dir)) {
+    if (!entry.folder.empty()) made.emplace_back(entry.folder, song);
+  }
+  return made;
+}
+
 void SaveCloneHeroIndex(const fs::path& exe_dir, const Conversion::Progress& made) {
   Index index = LoadIndex(exe_dir);
   for (const Conversion::Song& song : made.songs) {

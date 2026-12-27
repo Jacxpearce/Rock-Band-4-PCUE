@@ -22,13 +22,10 @@ class OnlineRun {
   const std::vector<std::string>& Lines();
   // The user folder the game goes online with (RB4_USER_DIR), once this PC is online; else empty.
   std::filesystem::path Ready();
-  // Then: this PC has the server, and a friend's PC has it when false (Local Band's host and guests).
-  bool Host() const { return host_; }
 
  private:
   void* process_ = nullptr;  // a HANDLE; kept until it has ended
   bool stopping_ = false;
-  bool host_ = false;
   std::filesystem::path log_, stop_file_, ready_file_;
   std::vector<std::string> lines_;
   std::chrono::steady_clock::time_point read_at_{};

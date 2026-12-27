@@ -1475,6 +1475,23 @@ void BuildCharacter(const ArkIndex& index, const fs::path& folder, bool male, co
     fit[i].from = gh.joints[counterpart[target[i]]];
     fit[i].to = rb.joints[target[i]];
   }
+  // Some skeletons have the chest's joint down at the stomach (Freddy Fazbear, Bender, Bowser): by its gap the torso went
+  // up into the head. Theirs goes with the shoulders, and the stomach between it and the pelvis.
+  {
+    const int chest = gh.Find("Bone_Chest"), bl = gh.Find("Bone_Bicep_L"), br = gh.Find("Bone_Bicep_R");
+    const int pelvis = rb.Find("bone_pelvis"), s1 = rb.Find("bone_spine1"), s2 = rb.Find("bone_spine2"), s3 = rb.Find("bone_spine3");
+    if (chest >= 0 && bl >= 0 && br >= 0 && pelvis >= 0 && s1 >= 0 && s2 >= 0 && s3 >= 0 && counterpart.count(pelvis)) {
+      const V3 shoulders = (rb.joints[rb_bone("bone_L-upperArm")] + rb.joints[rb_bone("bone_R-upperArm")]) * 0.5 -
+                           (gh.joints[bl] + gh.joints[br]) * 0.5;
+      if ((rb.joints[s3] - gh.joints[chest]).y - shoulders.y > 10) {
+        const V3 hips = rb.joints[pelvis] - gh.joints[counterpart[pelvis]];
+        for (size_t i = 0; i < gh.keys.size(); ++i) {
+          const double up = target[i] == s3 ? 1.0 : target[i] == s2 ? 2.0 / 3 : target[i] == s1 ? 1.0 / 3 : 0.0;
+          if (up > 0) fit[i].to = fit[i].from + hips * (1 - up) + shoulders * up;
+        }
+      }
+    }
+  }
   // The face moves with the head as one piece, as before: its own shape kept, only its bones now the head's face bones
   // (bound where the game's head has them, so at rest nothing moves).
   if (const int head_gh = gh.Find("Bone_Head"); head_gh >= 0) {
@@ -2260,13 +2277,15 @@ constexpr const char* kMoreGameplayPage = R"(
   (view {$this get_auto_list_view})
   (enter
     {$this setup_confirm_actions 'More Options'
-      ({rb4pc_option 18} {rb4pc_option 17} {rb4pc_option 14} overshell_return)})
+      ({rb4pc_option 18} {rb4pc_option 17} {rb4pc_option 14} {rb4pc_online_show} overshell_return)})
   (SELECT_MSG
     {local $list_data {($objId UIListCom) get_data_in_column token}}
     {switch $list_data
       (('Two Guitars: On (no scores)' 'Two Guitars: Off') {rb4pc_option 18 {$this get_ui_list} 0})
       (('Rockudrama Disc Songs: On' 'Rockudrama Disc Songs: Off') {rb4pc_option 17 {$this get_ui_list} 1})
       (('Drunk Mode: On (no scores)' 'Drunk Mode: Off') {rb4pc_option 14 {$this get_ui_list} 2})
+      (('Online Show: Off' 'Online Show: 3 Songs' 'Online Show: 5 Songs' 'Online Show: 8 Songs')
+        {rb4pc_online_show 1 {$this get_ui_list} 3})
       (overshell_return {$this show_state 86})}
     {$this trigger_select_effects})
   (on_cancel {$this show_state 86} {$this trigger_cancel_effects})
@@ -2851,7 +2870,7 @@ void ReadState(const fs::path& folder, Character& c) {
 
 // What the built files hold beyond the characters (ScreenFixes): a new one rebuilds them once.
 constexpr const char* kStampFile = "rb4_mods.txt";
-constexpr const char* kFilesVersion = "screen fixes 18";
+constexpr const char* kFilesVersion = "screen fixes 19";
 std::string FilesStamp(bool song_title, ButtonArt buttons) {
   return std::string(kFilesVersion) + (song_title ? ", song title" : "") +
          (buttons == ButtonArt::kColours ? ", buttons without letters" : buttons == ButtonArt::kSteamDeck ? ", Steam Deck buttons" : buttons == ButtonArt::kSwitch ? ", Switch buttons" : "");

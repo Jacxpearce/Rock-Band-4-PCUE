@@ -1,4 +1,4 @@
-From a12d486c30a334d3d1d1c97e837e817ca9a980e3 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: RB4Recomp <rb4@local>
 Date: Tue, 22 Dec 2026 21:21:13 +0000
 Subject: [PATCH 3/4] common: on Linux, the user folder beside the executable,
@@ -78,5 +78,5 @@ index 1aa07355..ec1bc29c 100644
      create_path(PathType::HomeDir, Rb4NormalUserDir() / HOME_DIR);
  #else
 -- 
-2.43.0
+2.53.0
 

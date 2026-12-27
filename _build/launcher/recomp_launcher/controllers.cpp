@@ -98,13 +98,14 @@ std::string GuidText(SDL_JoystickID id) {
   return guid;
 }
 
-constexpr char kPs3RockBandGuitarDirectInput[] =
-    "PS3 Rock Band guitar,a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,"
+constexpr char kPs3DirectInput[] =
+    "PS3 instrument,a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,"
     "leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,rightx:a2,righty:a3,start:b9,x:b0,y:b3,";
 
-// SDL's mapping for a guitar, or none. On Linux without SDL's PS3 driver (the GUID's 'h') SDL makes one from the
-// kernel's buttons, the first of them as A: that is the guitar's square, not its cross, so it counts as none.
-std::string Ps3GuitarMapping(SDL_JoystickID id) {
+// SDL's mapping for an instrument with a PS3 controller's buttons, or none. On Linux without SDL's PS3 driver (the
+// GUID's 'h') SDL makes one from the kernel's buttons, the first of them as A: that is square, not cross, so it counts
+// as none.
+std::string Ps3Mapping(SDL_JoystickID id) {
   std::string mapping;
   if (char* current = SDL_GetGamepadMappingForID(id)) {
     mapping = current;
@@ -119,7 +120,7 @@ std::string Ps3GuitarMapping(SDL_JoystickID id) {
 // Its mapping with yellow and blue put right. SDL's own has x:b2 and y:b3; any other (swapped already, as this runs
 // again) stays as it is.
 void MapPs3Guitar(SDL_JoystickID id) {
-  std::string mapping = Ps3GuitarMapping(id);
+  std::string mapping = Ps3Mapping(id);
   if (!mapping.empty()) {
     const size_t x = mapping.find(",x:b2,");
     const size_t y = mapping.find(",y:b3,");
@@ -138,14 +139,49 @@ void MapPs3Guitar(SDL_JoystickID id) {
   }
 }
 
+// The game's other instruments that Windows gives as DirectInput devices with a PS3 controller's buttons
+// (RB4.exe's input/hid_instrument.cpp reads their own reports), and what they are.
+struct Instrument {
+  Uint16 vendor, product;
+  SDL_JoystickType kind;
+};
+constexpr Instrument kInstruments[] = {
+    {0x12BA, 0x0200, SDL_JOYSTICK_TYPE_GUITAR},    // Rock Band's, PS3
+    {0x1BAD, 0x0004, SDL_JOYSTICK_TYPE_GUITAR},    // Wii
+    {0x1BAD, 0x3010, SDL_JOYSTICK_TYPE_GUITAR},    // Wii
+    {0x12BA, 0x074B, SDL_JOYSTICK_TYPE_GUITAR},    // Guitar Hero Live's, PS3 and Wii U
+    {0x1430, 0x07BB, SDL_JOYSTICK_TYPE_GUITAR},    // PS4
+    {0x12BA, 0x2330, SDL_JOYSTICK_TYPE_GUITAR},    // Rock Band 3's keyboard, played as a guitar, PS3
+    {0x12BA, 0x2338, SDL_JOYSTICK_TYPE_GUITAR},    // MIDI Pro Adapter
+    {0x1BAD, 0x3330, SDL_JOYSTICK_TYPE_GUITAR},    // Wii
+    {0x1BAD, 0x3338, SDL_JOYSTICK_TYPE_GUITAR},    // MIDI Pro Adapter
+    {0x12BA, 0x0210, SDL_JOYSTICK_TYPE_DRUM_KIT},  // Rock Band's, PS3
+    {0x12BA, 0x0218, SDL_JOYSTICK_TYPE_DRUM_KIT},  // MIDI Pro Adapter
+    {0x1BAD, 0x0005, SDL_JOYSTICK_TYPE_DRUM_KIT},  // Wii
+    {0x1BAD, 0x3110, SDL_JOYSTICK_TYPE_DRUM_KIT},  // Wii
+    {0x1BAD, 0x3138, SDL_JOYSTICK_TYPE_DRUM_KIT},  // MIDI Pro Adapter
+    {0x12BA, 0x0120, SDL_JOYSTICK_TYPE_DRUM_KIT},  // Guitar Hero's, PS3
+    {0x0738, 0x8262, SDL_JOYSTICK_TYPE_DRUM_KIT},  // Mad Catz, PS4
+    {0x0E6F, 0x0174, SDL_JOYSTICK_TYPE_DRUM_KIT},  // PDP, PS4
+};
+
+const Instrument* KnownInstrument(SDL_JoystickID id) {
+  if (!game::kHasWhammy) return nullptr;
+  const Uint16 vendor = SDL_GetJoystickVendorForID(id), product = SDL_GetJoystickProductForID(id);
+  for (const Instrument& known : kInstruments) {
+    if (known.vendor == vendor && known.product == product) return &known;
+  }
+  return nullptr;
+}
+
 // SDL's mapping is right where it has one.
-void MapPs3RockBandGuitar(SDL_JoystickID id) {
-  if (!Ps3GuitarMapping(id).empty()) return;
-  const std::string mapping = GuidText(id) + "," + kPs3RockBandGuitarDirectInput;
+void MapPs3Instrument(SDL_JoystickID id) {
+  if (!Ps3Mapping(id).empty()) return;
+  const std::string mapping = GuidText(id) + "," + kPs3DirectInput;
   if (SDL_SetGamepadMapping(id, mapping.c_str())) {
-    Log("a PS3 or Wii Rock Band guitar: given a mapping");
+    Log("an instrument with a PS3 controller's buttons: given a mapping");
   } else {
-    Log("a PS3 or Wii Rock Band guitar's mapping failed: %s", SDL_GetError());
+    Log("an instrument's mapping failed: %s", SDL_GetError());
   }
 }
 
@@ -167,6 +203,7 @@ const char* KindText(SDL_JoystickType kind) {
 SDL_JoystickType KindOf(SDL_JoystickID id) {
   const Uint16 vendor = SDL_GetJoystickVendorForID(id), product = SDL_GetJoystickProductForID(id);
   if ((vendor == 0x0738 && product == 0x8261) || (vendor == 0x0E6F && product == 0x0173)) return SDL_JOYSTICK_TYPE_GUITAR;
+  if (const Instrument* known = KnownInstrument(id)) return known->kind;
   return SDL_GetJoystickTypeForID(id);
 }
 
@@ -230,8 +267,8 @@ void OpenControllers() {
   for (int i = 0; i < count; ++i) {
     if (IsPs3Guitar(joysticks[i])) {
       MapPs3Guitar(joysticks[i]);
-    } else if (IsPs3RockBandGuitar(joysticks[i])) {
-      MapPs3RockBandGuitar(joysticks[i]);
+    } else if (KnownInstrument(joysticks[i])) {
+      MapPs3Instrument(joysticks[i]);
     }
   }
   SDL_free(joysticks);

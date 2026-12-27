@@ -32,6 +32,7 @@
 #include "convert.h"
 #include "control_rows.h"
 #include "dlc.h"
+#include "expert_plus_charts.h"
 #include "install.h"
 #include "mod_packs.h"
 #include "module.h"
@@ -124,15 +125,7 @@ class App {
   // Play while songs are converted, installed or scanned: refused, a dialog saying which. True when refused.
   bool RefusePlayWhileSongs();
   // The user folder Play starts the game with when it goes online (RB4_USER_DIR); empty: the normal one.
-  std::filesystem::path OnlineUserFolder() {
-    return play_offline_ || BandRole() == std::wstring(L"host") ? std::filesystem::path() : online_.Ready();
-  }
-  // Local Band (the Online tab): "host", whose game is the normal one with local players, or "guest", who plays in the
-  // host's (RB4_LOCAL_BAND, the game's local_band.cpp); null without it.
-  const wchar_t* BandRole() {
-    if (play_offline_ || !settings_.o.online_play || !settings_.o.local_band || online_.Ready().empty()) return nullptr;
-    return online_.Host() ? L"host" : L"guest";
-  }
+  std::filesystem::path OnlineUserFolder() { return play_offline_ ? std::filesystem::path() : online_.Ready(); }
   // Play started the game (main.cpp): until its window shows, the launcher draws "Starting the game…" over its
   // page and takes no input.
   void GameStarted();
@@ -875,6 +868,7 @@ class App {
   Conversion::State convert_state_seen_ = Conversion::State::kIdle;
   Conversion clone_hero_conversion_;
   std::future<CloneHeroScan> clone_hero_scan_;
+  ExpertPlusCharts expert_plus_charts_;
   std::shared_ptr<DialogResult> clone_hero_dialog_ = std::make_shared<DialogResult>();
   std::filesystem::path clone_hero_folder_;
   std::string clone_hero_note_;  // what the library's last reading or making did
