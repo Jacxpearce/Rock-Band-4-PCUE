@@ -170,6 +170,8 @@ inline constexpr std::array<const char*, 2> kAutoStrumValues{"off", "on"};
 // output's gamma, a step 0.08), and trilinear filtering for the scene's textures. Anisotropic filtering is the
 // launcher's own row (anisotropic_override), which the game reads too.
 inline constexpr std::array<const char*, 4> kSharpeningValues{"off", "low", "medium", "high"};
+// AMD FSR 3.1 for the venue, the band and the crowd (RB4.exe's rb4/renderer/temporal.h), Settings > Graphics too.
+inline constexpr std::array<const char*, 5> kFsr3Values{"off", "native", "quality", "balanced", "performance"};
 // At most 6 values a row (GameTexts::choice_values).
 inline constexpr std::array<const char*, 5> kBrightnessValues{"-2", "-1", "0", "1", "2"};
 inline constexpr std::array<const char*, 2> kTextureFilteringValues{"game", "trilinear"};
@@ -195,7 +197,7 @@ inline constexpr std::array<const char*, 2> kGuitarTimingValues{"game", "casual"
 // Settings > General > Guitar effects switch (RB4.exe's launcher_mode.cpp): the switch of a Rock Band guitar, or one
 // position for every guitar.
 inline constexpr std::array<const char*, 6> kGuitarEffectsValues{"switch", "none", "wah", "echo", "vibe", "chorus"};
-inline constexpr std::array<Choice, 35> kChoices{{
+inline constexpr std::array<Choice, 36> kChoices{{
     {.cvar = "rb4_player1_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player2_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player3_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
@@ -206,6 +208,7 @@ inline constexpr std::array<Choice, 35> kChoices{{
     {.cvar = "rb4_player2_auto_strum", .values = kAutoStrumValues, .default_value = "off", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player3_auto_strum", .values = kAutoStrumValues, .default_value = "off", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player4_auto_strum", .values = kAutoStrumValues, .default_value = "off", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
+    {.cvar = "rb4_fsr3", .values = kFsr3Values, .default_value = "off", .group = ToggleGroup::kUpscaling, .quoted = true},
     {.cvar = "rb4_sharpening", .values = kSharpeningValues, .default_value = "off", .group = ToggleGroup::kUpscaling, .quoted = true},
     {.cvar = "rb4_brightness", .values = kBrightnessValues, .default_value = "0", .group = ToggleGroup::kUpscaling},
     {.cvar = "rb4_texture_filtering", .values = kTextureFilteringValues, .default_value = "game", .group = ToggleGroup::kUpscaling, .quoted = true},
