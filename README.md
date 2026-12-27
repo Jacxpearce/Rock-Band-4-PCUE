@@ -73,6 +73,7 @@ Up to **four players**, each with their own controller and instrument. Set them 
 | **Drums** | Drum kits and MIDI kits, Pro Drums included. PS3, Wii and PS4 kits work plugged in: choose Drums as the instrument. |
 | **Vocals** | Choose the microphone and check its level. |
 | **Keyboard** | Guitar, drums and vocals each keep their own keys. Up to four players can share one keyboard. |
+| **Mouse** | In the game's menus: point at something to mark it, left click chooses, right click goes back, the wheel scrolls, and a list's bar can be dragged. |
 
 **Guitar**
 
