@@ -25,6 +25,7 @@
 
 #include "clone_hero_library.h"
 #include "dlc.h"
+#include "expert_plus_charts.h"
 #include "launcher_log.h"
 
 namespace launcher {
@@ -1078,6 +1079,7 @@ void Conversion::RunForgeTool(fs::path forgetool, fs::path work, fs::path output
       SetSong(i, SongState::kFailed, {}, error);
       return;
     }
+    if (!source.con) KeepExpertPlusChart(source.path, song);
     WriteCharter(song, source.charter);
     std::lock_guard install(install_mutex);  // one song at a time into the add-ons folder
     // Copied as <name>.part first, so that the DLC page never reads a song half written; a song converted again

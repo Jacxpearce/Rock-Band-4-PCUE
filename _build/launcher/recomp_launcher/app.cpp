@@ -702,6 +702,7 @@ void App::WaitForTasks() {
   module_->WaitForTasks();
   WaitLogged(convert_scan_, "the Convert tab's search");
   WaitLogged(clone_hero_scan_, "the Clone Hero library's reading");
+  expert_plus_charts_.Stop();
   if (clone_hero_conversion_.Get().state == Conversion::State::kRunning) {
     Log("closing: the Clone Hero library's making stopped");
     clone_hero_conversion_.Cancel();

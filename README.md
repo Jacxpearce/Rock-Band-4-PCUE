@@ -68,8 +68,8 @@ Up to **four players**, each with their own controller and instrument. Set them 
 | Play with | |
 |---|---|
 | **Controllers** | Buttons can be remapped. Playing guitar, songs can have their own buttons, apart from the menus. |
-| **Guitars** | Solo frets, whammy and tilt, with calibration for whammy and tilt. PS3 and Wii Rock Band guitars and PS3 Guitar Hero guitars work plugged in: choose Guitar as the instrument. The PS4 Stratocaster and Jaguar work over Bluetooth. |
-| **Drums** | Drum kits and MIDI kits, Pro Drums included. |
+| **Guitars** | Solo frets, whammy and tilt, with calibration for whammy and tilt. PS3 and Wii Rock Band guitars and PS3 Guitar Hero guitars work plugged in: choose Guitar as the instrument. The PS4 Stratocaster and Jaguar work over Bluetooth. Guitar Hero Live guitars play their six frets as five, and Rock Band 3 keyboards play as a guitar (C to G are the frets). |
+| **Drums** | Drum kits and MIDI kits, Pro Drums included. PS3, Wii and PS4 kits work plugged in: choose Drums as the instrument. |
 | **Vocals** | Choose the microphone and check its level. |
 | **Keyboard** | Guitar, drums and vocals each keep their own keys. Up to four players can share one keyboard. |
 
@@ -86,6 +86,7 @@ Up to **four players**, each with their own controller and instrument. Set them 
 - Pads can also be menu buttons, and cymbals can have buttons or keys of their own.
 - Each pad can have its own lightest hit, and hits that one pad sets off on another can be ignored.
 - **Expert+:** converted Clone Hero songs with notes for a second kick pedal get an Expert+ row under Expert.
+  Their original drum chart is kept with the converted song, so it still works in a copied add-on.
 
 **Sound**
 
@@ -174,7 +175,8 @@ and `launcher_*.log` (the launcher).
 **Known issues**
 
 - **Ray tracing:** shadows can look blocky or grainy.
-- **PS3 and Wii guitars, and PS4 guitars over Bluetooth,** are new. If yours isn't seen, send the launcher's log.
+- **PS3 and Wii instruments, PS4 drum kits, PS4 guitars over Bluetooth, Guitar Hero Live guitars and Rock Band 3
+  keyboards** are new. If yours isn't seen, send the launcher's log.
 - **Online:** four players and vocals haven't been tested. Leaderboards, crews and the store aren't there.
 - The first songs after an update can stutter while shaders compile again.
 - Moving between some song previews in the song list can crash the game (seen from *Beetlebum* to *Lithium*).
@@ -197,6 +199,12 @@ and `launcher_*.log` (the launcher).
   - the camera's shake at its own speed at any frame rate ([#20](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/20))
   - steadier V-Sync on slower PCs ([#21](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/21))
   - Quit Game in the main menu ([#23](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/23))
+  - Expert+ charts that stay with converted songs ([#24](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/24))
+  - no game freeze when a controller connects ([#25](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/25))
+  - no miss from a kick pedal's bounce ([#26](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/26))
+  - no black flashes in borderless on NVIDIA cards ([#27](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/27))
+  - a main menu that goes around ([#28](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/28))
+  - less delay in the normal audio ([#29](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/29))
 - [carlallen](https://github.com/carlallen): hid Get More Songs
   ([#8](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/8)) and fixed the black screen with sound
   ([#9](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/9)).

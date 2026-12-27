@@ -32,6 +32,7 @@
 #include "convert.h"
 #include "control_rows.h"
 #include "dlc.h"
+#include "expert_plus_charts.h"
 #include "install.h"
 #include "mod_packs.h"
 #include "module.h"
@@ -867,6 +868,7 @@ class App {
   Conversion::State convert_state_seen_ = Conversion::State::kIdle;
   Conversion clone_hero_conversion_;
   std::future<CloneHeroScan> clone_hero_scan_;
+  ExpertPlusCharts expert_plus_charts_;
   std::shared_ptr<DialogResult> clone_hero_dialog_ = std::make_shared<DialogResult>();
   std::filesystem::path clone_hero_folder_;
   std::string clone_hero_note_;  // what the library's last reading or making did
