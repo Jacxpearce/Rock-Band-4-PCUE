@@ -1,0 +1,79 @@
+From 22d426197cbfda267934698c4bcc09a50df30a16 Mon Sep 17 00:00:00 2001
+From: Carl Allen <github@allenofmn.com>
+Date: Sun, 27 Dec 2026 16:59:42 +0000
+Subject: [PATCH] rb4native: the green fret (A, Cross) joins on the title
+ screen, as Start does
+
+---
+ src/rb4native/host/quit_prompt.cpp | 22 ++++++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/src/rb4native/host/quit_prompt.cpp b/src/rb4native/host/quit_prompt.cpp
+index 88c40aa4..d5f4b681 100644
+--- a/src/rb4native/host/quit_prompt.cpp
++++ b/src/rb4native/host/quit_prompt.cpp
+@@ -15,6 +15,9 @@
+ // The main menu is the meta game's layout 4 (kLayoutMainMenu): theRBMetaState's current layout,
+ // with no other one pending (RBMetaState::Goto, 0xBB5D40, in Rock Band 4 2.21's eboot.bin). The object is
+ // checked by its vtable first, so another version of the game just never shows the prompt.
++//
++// The title screen (layout 0, kLayoutTitle) takes nothing but Options (Start) to join. Cross (A, the green fret)
++// is that too there, for each player: QuitPromptFilter adds Options to it for as long as it is held.
+ 
+ #include <atomic>
+ #include <cfloat>
+@@ -47,7 +50,7 @@ using PadButtons = Libraries::Pad::OrbisPadButtonDataOffset;
+ constexpr u64 kMetaState = 0x1AFF588;        // theRBMetaState
+ constexpr u64 kMetaStateVtable = 0x1970888;  // RBMetaState's vtable (objects point 16 bytes in)
+ constexpr int kLayoutMainMenu = 4;
+-constexpr u32 kCross = 0x4000, kCircle = 0x2000;
++constexpr u32 kCross = 0x4000, kCircle = 0x2000, kOptions = 0x8;
+ 
+ constexpr u64 kOpenSectionCall = 0xB6187A, kOpenSection = 0xB60FA0;
+ constexpr u64 kEnterSectionSlot = 0x196FD28, kEnterSection = 0xB608C0;
+@@ -69,6 +72,7 @@ u32 g_hidden = 0;               // buttons kept from the game until they are let
+ // without Circle must not end another's hold.
+ std::map<s32, u64> g_circle_since;
+ constexpr u64 kHoldMs = 3000;
++std::map<s32, bool> g_joining;  // each pad's Cross went down on the title screen, and is held
+ 
+ // theRBMetaState's current and pending layouts; false when the object is not where version 2.21
+ // has it (`why` says what was found instead).
+@@ -160,6 +164,14 @@ bool OnMainMenuQuiet() {
+            (pending == -1 || pending == kLayoutMainMenu);
+ }
+ 
++// The title screen (kLayoutTitle, 0): its layout current, none other pending.
++bool OnTitleScreen() {
++    constexpr int kLayoutTitle = 0;
++    s32 current = 0, pending = 0;
++    return ReadLayouts(current, pending, nullptr) && current == kLayoutTitle &&
++           (pending == -1 || pending == kLayoutTitle);
++}
++
+ // The song screen (kLayoutGame, 3): its layout current, none other pending.
+ bool InSong() {
+     constexpr int kLayoutGame = 3;
+@@ -225,12 +237,18 @@ void QuitPromptFilter(s32 handle, PadData* data, s32 count) {
+             }
+         }
+     }
++    // Only a press made on the title screen, and only while it is up: held into the main menu it is no Options there.
++    bool& joining = g_joining[handle];
++    if (pressed & kCross) joining = true;
++    if (!(now & kCross) || (joining && !OnTitleScreen())) joining = false;
+     for (s32 i = 0; i < count; ++i) {
+         if (g_open) {
+             data[i].buttons = PadButtons{};
+             data[i].analogButtons.l2 = data[i].analogButtons.r2 = 0;
+         } else {
+-            data[i].buttons = static_cast<PadButtons>(static_cast<u32>(data[i].buttons) & ~g_hidden);
++            u32 buttons = static_cast<u32>(data[i].buttons) & ~g_hidden;
++            if (joining && (buttons & kCross)) buttons |= kOptions;
++            data[i].buttons = static_cast<PadButtons>(buttons);
+         }
+     }
+ }
+-- 
+2.53.0
+
