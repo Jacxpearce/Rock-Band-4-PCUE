@@ -38,8 +38,8 @@ Turn on beta versions there to get the test builds too, from
 
 | You need | |
 |---|---|
-| **System** | Windows 10 or 11 |
-| **Graphics card** | GTX 1660 Super / Radeon RX 5600 XT or better |
+| **System** | Windows 10 22H2 or Higher |
+| **Graphics card** | Lowest tested is an AMD Radeon 740M |
 | **Processor** | x86-64 with at least 4 cores |
 | **Memory** | 16 GB |
 | **Free space** | About 24 GB, plus your songs |
