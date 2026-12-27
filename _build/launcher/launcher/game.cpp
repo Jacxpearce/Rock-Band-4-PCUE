@@ -18,6 +18,8 @@ const GameTexts& GameTextsFor(uint32_t) {
                   "Lyrics", "The song's words at the top of the screen while you play, as karaoke.",
                   "Rock Band 4 font", "The lyrics in the game's own font.",
                   "Box behind the lyrics", "A black box behind the words, so they are easier to read.",
+                  "Only the current line", "The line being sung, without the next one under it.",
+                  "Swap drum pads and cymbals", "For a drum kit or adapter whose pads play as cymbals.",
                   "Skip the intro", "The game opens on its title screen, without the logo's movie."},
       .toggle_help = {"While Discord is open on this PC, your profile shows Playing Rock Band 4, with the main menu "
                       "or the song you play (its title, artist and time). Off: Discord shows nothing from the game.",
@@ -38,6 +40,11 @@ const GameTexts& GameTextsFor(uint32_t) {
                       "launcher's font. It applies the next time the game starts.",
                       "On, the words are on a dark box. Off: only the words, with a thin dark edge. It applies the next "
                       "time the game starts.",
+                      "On, only the line being sung is shown. Off: the next line is under it, smaller. It applies the "
+                      "next time the game starts.",
+                      "On, a hit that the kit calls a cymbal is a pad, and the other way round. The kick pedals and the kit's "
+                      "buttons stay as they are. For kits that the PC sees as a controller, such as with some Xbox 360 MIDI "
+                      "Pro Adapters. It applies the next time the game starts.",
                       "On, the game goes from the rating to its title screen as soon as it has loaded what it "
                       "needs, without the Harmonix logo's movie. Off: as on the console."},
       .choices = {"Player 1's instrument", "What the game sees player 1's controller as.",
@@ -75,7 +82,8 @@ const GameTexts& GameTextsFor(uint32_t) {
                   "On-screen buttons", "The buttons the game and the launcher show.",
                   "Launcher logo", "The logo on the Home page.",
                   "Guitar timing", "How strict the game is with guitar and bass notes.",
-                  "Guitar effects switch", "The sound effect picked by a Rock Band guitar's five-way switch."},
+                  "Guitar effects switch", "The sound effect picked by a Rock Band guitar's five-way switch.",
+                  "Menu music", "The songs that play in the game's menus."},
       .choice_help = {
           "Vocals: a controller as the game's own, for a player who sings (with the microphone chosen on the "
           "Controls tab) or only uses the menus. Guitar: a guitar the PC sees as a controller (an Xbox 360 guitar, "
@@ -143,7 +151,10 @@ const GameTexts& GameTextsFor(uint32_t) {
           "frets. For guitar and bass, also online, but not with Precision Mode or Drunk Mode on. It applies the next time the game starts.",
           "The guitar's own: the switch on a Rock Band guitar picks the effect. The others keep one effect, or none, and the "
           "game no longer listens to the switch: for guitars that have none and change the effect when tilted, such as "
-          "the Guitar Hero X-plorer. Tilting for Overdrive still works. It applies the next time the game starts."},
+          "the Guitar Hero X-plorer. Tilting for Overdrive still works. It applies the next time the game starts.",
+          "Original: 11 songs from the game's launch. Rivals: 21 songs by the bands that came with the Rivals expansion. "
+          "Shuffle all: both. With these, the songs come in a random order. Game's own: the game's own order. The title "
+          "screen keeps its music. It applies the next time the game starts."},
       .choice_values = {{{"Vocals", "Guitar", "Drums"},
                          {"Vocals", "Guitar", "Drums"},
                          {"Vocals", "Guitar", "Drums"},
@@ -179,7 +190,8 @@ const GameTexts& GameTextsFor(uint32_t) {
                          {"Colors", "Automatic", "Xbox", "PlayStation", "Steam Deck", "Nintendo Switch"},
                          {"Color", "Color outlined", "Black outlined", "Black, white text", "Black"},
                          {"Rock Band 4", "Casual"},
-                         {"The guitar's own", "No effect", "Wah-wah", "Echo", "Vibe", "Chorus"}}},
+                         {"The guitar's own", "No effect", "Wah-wah", "Echo", "Vibe", "Chorus"},
+                         {"Game's own", "Original", "Rivals", "Shuffle all"}}},
       .extracting_title = "Installing the game",
       .extracting_text =
           "RB4.exe installs the game, its update and its add-ons from your packages. This takes 10 to 30 "
