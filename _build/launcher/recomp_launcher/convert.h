@@ -57,6 +57,8 @@ std::string SourceCode(const std::string& name);
 // A song source of community songs ported from other games (Guitar Hero III, ...), typed as its code ("gh3") or its
 // name in any case: true, with the code and the name every player gets for it.
 bool KnownSource(const std::string& typed, std::string* code, std::string* name);
+// The source of an add-on of one song, as the game shows it; empty for a pack of several.
+std::string SourceOfAddOn(const std::filesystem::path& exe_dir, const std::filesystem::path& addon);
 // rb4_sources.txt next to the game ("code = Name" lines): the name the game's song list shows for a source of the
 // player's (RB4Native.exe, song_sources.cpp). The code's line is replaced, the others kept.
 void SaveSourceName(const std::filesystem::path& exe_dir, const std::string& code, const std::string& name);

@@ -787,6 +787,8 @@ std::string SourceName(const fs::path& exe_dir, const std::string& code) {
       if (line.empty() || line[0] == '#' || equals == std::string::npos) continue;
       if (Trim(line.substr(0, equals)) == code) {
         const std::string name = Trim(line.substr(equals + 1));
+        // Only its code as a name ("bh2 = BH2", kept from before that source had one): the source's own, as in the game.
+        if (KnownName(code) && SourceCode(name) == code) break;
         if (!name.empty()) return name;
       }
     }
@@ -833,6 +835,12 @@ fs::path SourceFolderName(const std::string& name) {
 }
 
 }  // namespace
+
+std::string SourceOfAddOn(const fs::path& exe_dir, const fs::path& addon) {
+  std::error_code ec;
+  const auto songs = std::distance(fs::directory_iterator(addon / "songs", ec), fs::directory_iterator());
+  return ec || songs != 1 ? std::string() : SourceName(exe_dir, SongOrigin(addon));
+}
 
 bool SetSongDataOrigin(const fs::path& path, const std::string& origin) {
   if (origin.empty() || origin.size() > 17) return false;
