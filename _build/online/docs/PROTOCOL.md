@@ -293,6 +293,35 @@ What our server decides, where the game leaves it open:
   band chooses waits there.
 - After the last difficulty, the song loads.
 
+### Play a Show
+
+The game knows shows only without a session. This one is ours (`somp/src/show.cpp` and the game's
+`rb4native/host/online_show.cpp`), made of what the game does in a session. The leader chooses its length in the
+Start menu (More Options, Online Show) and goes on from the green room as always.
+
+1. The band goes to the library. The server asks each game about 24 songs that all have and the show has not had.
+2. It offers four of those that have notes for everybody's instrument. Each game shows them over the library. A player
+   votes with a color and can change it. The vote lasts 20 seconds, or until 1.2 seconds after the last one has voted.
+3. The song with the most votes, or one of those, is a setlist of one. Nobody has to confirm it. When every game has
+   loaded it, the band picks instruments and difficulties and plays.
+4. After it the leader's "next" leads to the next vote, and after the last song to the green room.
+
+Every member of the band has to have a game that says `RB4PC_Show`. Without that the band picks songs as usual.
+
+| Client to server | Fields |
+|---|---|
+| `RB4PC_Show` | c32 songs, 0 for no show. Every 5 seconds and on a change; the leader's counts |
+| `RB4PC_ShowSongs` | c32 vote, c32 how many, for each song asked about: c32 a bit for each part (numbered as above), c32 length of its short name, its characters as c32 |
+| `RB4PC_ShowVote` | c32 vote, c32 option |
+
+| Server to client, numbers of 32 bits only | |
+|---|---|
+| `RB4PC_ShowAsk` | Vote, how many, the songs' IDs |
+| `RB4PC_ShowVoting` | Vote, which song of the show, of how many, milliseconds left, the option that won (-1: none yet), how many options, for each its ID and votes |
+| `RB4PC_ShowOver` | Songs played, of how many, the band's score |
+
+Tested with this server and simulated players, 2026-12-27. Not yet in two real games.
+
 ### Playing a song
 
 Read from the game's code, and checked by running two copies of it against our server

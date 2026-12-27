@@ -2260,13 +2260,15 @@ constexpr const char* kMoreGameplayPage = R"(
   (view {$this get_auto_list_view})
   (enter
     {$this setup_confirm_actions 'More Options'
-      ({rb4pc_option 18} {rb4pc_option 17} {rb4pc_option 14} overshell_return)})
+      ({rb4pc_option 18} {rb4pc_option 17} {rb4pc_option 14} {rb4pc_online_show} overshell_return)})
   (SELECT_MSG
     {local $list_data {($objId UIListCom) get_data_in_column token}}
     {switch $list_data
       (('Two Guitars: On (no scores)' 'Two Guitars: Off') {rb4pc_option 18 {$this get_ui_list} 0})
       (('Rockudrama Disc Songs: On' 'Rockudrama Disc Songs: Off') {rb4pc_option 17 {$this get_ui_list} 1})
       (('Drunk Mode: On (no scores)' 'Drunk Mode: Off') {rb4pc_option 14 {$this get_ui_list} 2})
+      (('Online Show: Off' 'Online Show: 3 Songs' 'Online Show: 5 Songs' 'Online Show: 8 Songs')
+        {rb4pc_online_show 1 {$this get_ui_list} 3})
       (overshell_return {$this show_state 86})}
     {$this trigger_select_effects})
   (on_cancel {$this show_state 86} {$this trigger_cancel_effects})

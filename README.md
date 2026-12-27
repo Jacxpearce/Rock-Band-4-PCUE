@@ -10,7 +10,7 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.2.8**
+**Latest version: 1.3.1**
 
 [Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
@@ -120,7 +120,7 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 2. Everyone turns on **Online** in the launcher.
 3. Press Play. Whoever is first has the server, and the others join by themselves.
 
-- A friend who is online too shows up in a corner of the screen. When both of you already have a server, one of you is
+- A friend who is online shows up in a corner of the screen. When both of you already have a server, one of you is
   asked to join the other.
 - One player per PC. Up to three players have been tested together.
 - Online and offline play share one save and your trophies.
@@ -133,7 +133,7 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 ## Songs and characters
 
 - **Add-ons:** install `.pkg` files on the **DLC** tab, and turn each one on or off or remove it. The game's limit of
-  2,500 is gone.
+  2,500 packages is gone.
 - **Your Clone Hero library:** choose your folder once, and its songs (folders or `.sng`) are added to the game. New and
   changed songs are added when the launcher starts, and deleted ones are removed. A big library takes a while the first time.
 - **Convert customs:** Clone Hero songs, and Rock Band 3 and Rock Band 2 packages (`rb3con`, `rb2con`), become Rock Band 4

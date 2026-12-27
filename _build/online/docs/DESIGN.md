@@ -184,27 +184,6 @@ invitations live in memory, and end with the server.
 - **Loss and delay**: heartbeats both ways, `DisconnectWarning`, `ForceDisconnect`, and the
   `LateDropIn*` messages for joining during a song.
 
-### Local Band (`server/band.mjs`, the game's `local_band.cpp`)
-
-Votes, tour choices and Rockudrama have no messages in the green room. For them the host plays the normal local game, and
-friends are its local players 2 to 4.
-
-- One TCP connection a game, on the API's port (`GET /rb4pc/band`, upgraded), so the tunnel and the firewall rule stay
-  as they are. The host's is taken from this PC only. A guest signs in with their account.
-- Guests send their controller's state at each change. The host sends its picture as JPEG, 540 lines, at most 15 a
-  second, and no more than two that a guest has not shown yet, so a slow connection gets fewer.
-- **Step 1, built 2026-12-26:** joining, the controllers and the picture. The connection was tested with this server and
-  the game's own code outside the game; not yet in two real games.
-- **Step 2, built 2026-12-26:** songs run on each PC (`local_band_song.cpp`). The host's game says which song it loads
-  and each guest's part. A guest's game loads it too, without its own score or failing, and both hold until all are
-  ready. The guest's song then starts ahead of the host's, by the connection's delay and 120 ms. Each change of the
-  controller goes with the song's time it was made at, and the host's game gets it when its own song is there. So the
-  host's game judges it as if it had been played beside it, and score, Overdrive, failing and saving are its own.
-  A singer's microphone goes the same way. After a pause both hold and start together again. A guest without the song
-  watches the picture. With the game's code outside the game, over a line of 40 ms (8 more or less) each way, 51 hits
-  came within 5 ms of their time. Not yet in two real games.
-- Step 3: leaving during a song, results, and what two real games show.
-
 ## 7. Missing or unavailable
 
 - The game server's logic. Only the client's half is in the files we have, so the server's
