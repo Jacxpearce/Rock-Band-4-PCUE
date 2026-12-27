@@ -1,7 +1,6 @@
 // The launcher's Online switch: while it is on, this PC is online with its Steam friends. A friend who is online already
 // has the server: this PC joins them. With nobody, this PC has the server, and friends who go online later join it.
-// The launcher starts the game itself (Play), with the folder that user\online\ready names, while that is there. Its
-// second line says whose server it is, for Local Band: host (this PC's) or guest (a friend's).
+// The launcher starts the game itself (Play), with the folder that userdata\online\ready names, while that is there.
 import { spawn } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -92,11 +91,11 @@ function notReady() {
   ++turn;
   rmSync(READY, { force: true });
 }
-async function ready(folder, role, name, message) {
+async function ready(folder, name, message) {
   const mine = turn;
   await prepare(folder, await name());
   if (mine === turn) {
-    writeFileSync(READY, `${join(folder, 'user')}\n${role}`);
+    writeFileSync(READY, join(folder, 'user'));
     say(message);
   }
 }
@@ -116,7 +115,7 @@ async function host(player, folder, mayJoin) {
     if (line.includes('Hosting through Steam')) {
       end.then(() => child.stdin.end());
       // Not at once: a friend who went online at the same moment may have the server instead.
-      ready(folder, 'host', () => wait(3000).then(() => player.online_id), 'You are online. Friends who turn on online join you. Press Play on Home.');
+      ready(folder, () => wait(3000).then(() => player.online_id), 'You are online. Friends who turn on online join you. Press Play on Home.');
     }
   });
   notReady();
@@ -152,7 +151,7 @@ for (;;) {
     const friend = /Connected to (.*) through Steam/.exec(line)?.[1];
     if (friend) {
       connected = true;
-      ready(folder, 'guest', () => register(player), `You are online with ${friend}. Press Play on Home.`);
+      ready(folder, () => register(player), `You are online with ${friend}. Press Play on Home.`);
     }
   });
   notReady();

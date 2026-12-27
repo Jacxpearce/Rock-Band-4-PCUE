@@ -106,11 +106,8 @@ void App::OnlineBoard(const ImRect& window) {
   const ImVec2 toggle(card.Max.x - Px(24.0f + 52.0f), cy - Px(15.0f));
   DrawToggle(toggle, o.online_play, enabled, false, state.hovered);
   const bool ready = !online_.Ready().empty();
-  const bool band = o.local_band;
   const char* status = !there          ? "The online folder is missing next to the launcher. Unzip the whole release again."
                        : online_.Stopping() ? "Turning off..."
-                       : ready && band ? (online_.Host() ? "On. You are the host: friends join your game as local players. Press Play on Home."
-                                                         : "On. Press Play on Home: you play in your friend's game.")
                        : ready         ? "On. Press Play on Home, then open the online menu in the game."
                        : running       ? "Connecting..."
                        : o.online_play      ? "It stopped: see below. Turn it off and on to try again."
@@ -129,25 +126,6 @@ void App::OnlineBoard(const ImRect& window) {
     }
     Changed();
   }
-  // Local Band: the host's own local game, with the friends as its players 2 to 4.
-  const ImRect band_card(ImVec2(left, y), ImVec2(right, y + Px(90.0f)));
-  const float band_y = band_card.GetCenter().y;
-  const ItemState band_state = Item("##local_band_switch", band_card, !game_running_);
-  const ImGuiID band_id = ImGui::GetItemID();
-  FillRect(band_card, Hex(0xFFFFFF, band_state.hovered ? 14 : 9), 18.0f);
-  StrokeRect(band_card, band_state.focused ? col::kAccent : Hex(0xFFFFFF, 22), 18.0f, band_state.focused ? 2.0f : 1.0f);
-  const ImVec2 band_toggle(band_card.Max.x - Px(24.0f + 52.0f), band_y - Px(15.0f));
-  DrawToggle(band_toggle, band, !game_running_, false, band_state.hovered);
-  LabelMid(kName, tx, band_y - Px(14.0f), col::kText, "Local Band (test)");
-  LabelMid(kText, tx, band_y + Px(16.0f), ink::kWarmQuiet,
-           Ellipsize(kText, "Rockudrama, Play a Show and Tour together. Everyone turns this on. The first one online is the host.",
-                     band_toggle.x - Px(24.0f) - tx));
-  y = band_card.Max.y + Px(16.0f);
-  if (band_state.pressed) {
-    o.local_band = !o.local_band;
-    Log("local band: %s", o.local_band ? "on" : "off");
-    Changed();
-  }
   // What it says, the newest lines that fit.
   const std::vector<std::string>& lines = online_.Lines();
   if (o.online_play && !lines.empty()) {
@@ -164,12 +142,9 @@ void App::OnlineBoard(const ImRect& window) {
     }
     y = box.Max.y + Px(8.0f);
   }
-  const std::array<ImGuiID, 2> nav[] = {{id, id}, {band_id, band_id}};
+  const std::array<ImGuiID, 2> nav[] = {{id, id}};
   ColumnNav(nav);
   DrawParagraph(kText, ImVec2(left, y + Px(8.0f)), right - left, 1.4f, ink::kWarmQuiet,
-                band ? "One player on each PC. Only the host's save moves forward. Friends see the host's screen, and their "
-                       "controllers play in the host's game. Only your Steam friends can reach this PC, and only while this is on."
-                     :
                 "One player on each PC: player 1. Online play uses your normal save. Only your Steam friends can reach this PC, and only while this is on. "
                 "Closing the launcher turns it off until you open it again.");
 }
