@@ -10,7 +10,7 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.3.3**
+**Latest version: 1.3.4**
 
 [Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
@@ -205,6 +205,7 @@ and `launcher_*.log` (the launcher).
   - no black flashes in borderless on NVIDIA cards ([#27](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/27))
   - a main menu that goes around ([#28](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/28))
   - less delay in the normal audio ([#29](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/29))
+  - even pictures with V-Sync off ([#30](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/30))
 - [carlallen](https://github.com/carlallen): hid Get More Songs
   ([#8](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/8)) and fixed the black screen with sound
   ([#9](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/9)).
