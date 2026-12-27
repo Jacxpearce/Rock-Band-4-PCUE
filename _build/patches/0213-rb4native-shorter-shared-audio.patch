@@ -1,4 +1,4 @@
-From 0e749ec5a758041d77f9c2b947a526d1e68fe45f Mon Sep 17 00:00:00 2001
+From 8c1c63c9f1c9c680876f4600b198a38ae19f8488 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 27 Dec 2026 02:34:35 +0100
 Subject: [PATCH] rb4native: the sound through Windows' mixer without SDL's and
@@ -639,7 +639,7 @@ index 4e884e2..7356664 100644
 +
  }  // namespace rb4
 diff --git a/src/rb4native/host/lib_audio.cpp b/src/rb4native/host/lib_audio.cpp
-index a5ea218..2f5b8d8 100644
+index 6f8926a..0b6e49d 100644
 --- a/src/rb4native/host/lib_audio.cpp
 +++ b/src/rb4native/host/lib_audio.cpp
 @@ -7,8 +7,9 @@
@@ -654,7 +654,7 @@ index a5ea218..2f5b8d8 100644
  
  #include <algorithm>
  #include <array>
-@@ -111,9 +112,9 @@ std::array<std::shared_ptr<Port>, 25> g_ports;
+@@ -110,9 +111,9 @@ std::array<std::shared_ptr<Port>, 25> g_ports;
  // while the game runs crashed now and then in SDL, a moment after the game closed its intro
  // video's port: a mutex of a freed object locked by a thread of SDL's. At most one a port.
  std::vector<SDL_AudioStream*> g_spare_streams;
@@ -666,7 +666,7 @@ index a5ea218..2f5b8d8 100644
      static auto* queue = new AudioQueue;  // never freed: the device's thread runs until the game ends
      return *queue;
  }
-@@ -154,12 +155,13 @@ void ToStereo(const Port& port, const void* data, float* out) {
+@@ -153,12 +154,13 @@ void ToStereo(const Port& port, const void* data, float* out) {
          return port.format.is_float ? static_cast<const float*>(data)[i]
                                      : static_cast<const s16*>(data)[i] * (1.0f / 32768.0f);
      };
@@ -685,16 +685,16 @@ index a5ea218..2f5b8d8 100644
          }
      } else if (port.out_channels == 8) {
          // SDL's 7.1: FL FR C LFE, back, side.
-@@ -195,7 +197,7 @@ void Queue(Port& port, const void* data) {
+@@ -193,7 +195,7 @@ void Queue(Port& port, const void* data) {
+     if (port.closing || !data) return;
      ToStereo(port, data, port.stereo.data());
-     if (band::Watching()) std::fill(port.stereo.begin(), port.stereo.end(), 0.0f);  // this game waits behind the host's
      if (port.source) {
 -        ExclusiveQueue().Put(port.source, port.stereo.data(), port.frames);
 +        DirectQueue().Put(port.source, port.stereo.data(), port.frames);
          return;
      }
      // Nothing left of the last buffer: a gap in the sound. Logged with how long the game took.
-@@ -215,7 +217,7 @@ void Queue(Port& port, const void* data) {
+@@ -213,7 +215,7 @@ void Queue(Port& port, const void* data) {
  s32 WaitForRoom(Port& port) {
      std::lock_guard lock(port.output_mutex);
      if (port.closing) return kNotOpened;
@@ -703,7 +703,7 @@ index a5ea218..2f5b8d8 100644
      // Enough left for the device's next period and the game's next buffer: the device takes a
      // whole period at a time (480 frames, 10 ms, in Windows' shared mode), and anything less
      // than that queued when it asks is a gap in the sound.
-@@ -230,12 +232,14 @@ s32 WaitForRoom(Port& port) {
+@@ -228,12 +230,14 @@ s32 WaitForRoom(Port& port) {
  SYSV s32 sceAudioOutInit() {
      std::lock_guard lock(g_mutex);
      if (g_initialized) return kAlreadyInit;
@@ -720,7 +720,7 @@ index a5ea218..2f5b8d8 100644
      std::string device_frames = Option("rb4_audio_device_frames");
      if (device_frames.empty()) device_frames = "256";
      // The device's own buffer, for devices opened from now on (SDL reads it when it opens one).
-@@ -293,11 +297,13 @@ SYSV s32 sceAudioOutOpen(s32 user, s32 type, s32 index, u32 length, u32 rate, u3
+@@ -291,11 +295,13 @@ SYSV s32 sceAudioOutOpen(s32 user, s32 type, s32 index, u32 length, u32 rate, u3
      port->stereo.resize(size_t(length) * 2);
      port->volume.fill(kVolume0dB);
      const s32 handle = (type << 16) | id | 0x20000000;
@@ -738,7 +738,7 @@ index a5ea218..2f5b8d8 100644
              port->format.channels, port->format.is_float ? "float" : "16-bit");
          return handle;
      }
-@@ -340,13 +346,13 @@ SYSV s32 sceAudioOutClose(s32 handle) {
+@@ -338,13 +344,13 @@ SYSV s32 sceAudioOutClose(s32 handle) {
      auto port = PortOf(handle, error);
      if (!port) return error;
      port->closing = true;
@@ -754,7 +754,7 @@ index a5ea218..2f5b8d8 100644
          port->source = nullptr;
          if (stream) {
              // Kept for the next port (g_spare_streams): silent and empty until then.
-@@ -404,7 +410,7 @@ SYSV s32 sceAudioOutSetVolume(s32 handle, s32 flags, const s32* volume) {
+@@ -402,7 +408,7 @@ SYSV s32 sceAudioOutSetVolume(s32 handle, s32 flags, const s32* volume) {
          if (flags & (1 << i)) port->volume[size_t(i)] = *volume;
      }
      std::lock_guard output(port->output_mutex);
