@@ -110,6 +110,7 @@ Press Start in the game and choose **RB4PC Settings**. These change while you pl
 - **Track:** hit effects, track shine, full combo marker, solo callouts, the blue streak pattern, note colors, and the
   highway: your track skin, black, or a PNG of your own from `highways\`.
 - **Stage:** the venue, its frame rate and filters, a black background, Performance Mode, and the main menu's theme and logo.
+- **Graphics:** the settings from the main menu's Settings > Graphics that need no restart.
 - **Lyrics Color:** the color of the karaoke lyrics as they are sung.
 
 Songs played below 100% speed, with autoplay, in Drunk Mode, or on bass with Two Guitars don't save a score.
