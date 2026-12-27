@@ -27,7 +27,7 @@
    installed. A dump of version 2.21 also works.
    - the **base game** (required)
    - **update 2.21** (required)
-   - Rivals (optional)
+   - Rivals (optional, Required for online play)
 3. **Open `Rock Band 4 Launcher.exe`** and choose any one of those packages, or a dump's `eboot.bin`. The launcher
    tells you if the base game or the update is missing. Installing takes 10 to 30 minutes.
 4. **Press Play.**
