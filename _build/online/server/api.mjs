@@ -8,6 +8,7 @@
 // invented success, and its parameter names are logged: that is how the next ones get traced.
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { LocalBand } from './band.mjs';
 import { HOST } from './config.mjs';
 import { serveHttp } from './http.mjs';
 
@@ -142,10 +143,17 @@ export class Api {
       ['somp/invite_players', { run: (p, me) => this.#invite(p, me) }],
       ['somp/cancel_invites', { run: (p, me) => this.#cancelInvites(p, me) }],
       ['somp/get_invite_status', { run: (p, me) => this.#inviteStatus(me) }],
+      // The songs that a player has. Nothing here uses them, but the game makes the whole list again and sends it every
+      // 10 seconds until it is taken, and stands still for a third of a second each time.
+      ['leaderboards/player/update_songs', { run: () => success() }],
     ]);
     this.http = serveHttp({
       area: 'api', log, host: config.bind, port: config.apiPort, maxBody: 4 * 1024 * 1024,
       handle: (request) => this.#handle(request),
+    });
+    this.band = new LocalBand({ db, log });
+    this.http.server.on('upgrade', (request, socket, head) => {
+      this.band.upgrade(request, socket, head).catch(() => socket.destroy());
     });
   }
 
@@ -154,6 +162,7 @@ export class Api {
   }
 
   close() {
+    this.band.close();
     return this.http.close();
   }
 

@@ -933,6 +933,8 @@ Options OptionsFromConfig(const Config& c, unsigned primary_dpi) {
   o.gamepad_remap = GetString(c, "gamepad_remap");
   o.device_remap = GetEscapedString(c, "gamepad_device_remap");
 #ifdef GAME_PS4_TITLE_ID
+  // A controller playing guitar's own layout in a song.
+  o.strum_song_binds = GetEscapedString(c, "gamepad_strum_song_binds");
   // The cymbals' own buttons and keys.
   o.drum_song_binds = GetEscapedString(c, "gamepad_drum_song_binds");
   for (int p = 0; p < 5; ++p) {
@@ -1019,6 +1021,7 @@ Options OptionsFromConfig(const Config& c, unsigned primary_dpi) {
   o.check_updates = GetBool(c, "launcher_check_updates", true);
 #ifdef _WIN32
   o.online_play = GetBool(c, "launcher_online", false);  // on Linux not yet: always off
+  o.local_band = GetBool(c, "launcher_local_band", false);
 #endif
   o.beta_updates = GetBool(c, "launcher_beta_updates", false);
   o.save_backups = GetBool(c, "launcher_save_backups", true);
@@ -1973,6 +1976,8 @@ bool SaveOptions(const Settings& s) {
   f << "gamepad_remap = \"" << o.gamepad_remap << "\"\n";
   f << "gamepad_device_remap = \"" << Escaped(o.device_remap) << "\"\n";
 #ifdef GAME_PS4_TITLE_ID
+  // A controller playing guitar: its layout in a song where it is not the menus' ("<GUID>:a=lb,lb=a").
+  f << "gamepad_strum_song_binds = \"" << Escaped(o.strum_song_binds) << "\"\n";
   // A drummer's cymbals on buttons ("<GUID>:yellow_cymbal=lt,green_cymbal=rt") and keys of their own.
   f << "gamepad_drum_song_binds = \"" << Escaped(o.drum_song_binds) << "\"\n";
   for (int p = 0; p < 5; ++p) {
@@ -2036,6 +2041,7 @@ bool SaveOptions(const Settings& s) {
   f << "launcher_language = " << o.launcher_language << "\n";
   f << "launcher_check_updates = " << boolean(o.check_updates) << "\n";
   f << "launcher_online = " << boolean(o.online_play) << "\n";
+  f << "launcher_local_band = " << boolean(o.local_band) << "\n";
   f << "launcher_beta_updates = " << boolean(o.beta_updates) << "\n";
   f << "launcher_save_backups = " << boolean(o.save_backups) << "\n";
   f << "launcher_save_backups_kept = " << o.save_backups_kept << "\n";

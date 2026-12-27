@@ -1,6 +1,7 @@
 // The launcher's Online switch: while it is on, this PC is online with its Steam friends. A friend who is online already
 // has the server: this PC joins them. With nobody, this PC has the server, and friends who go online later join it.
-// The launcher starts the game itself (Play), with the folder that userdata\online\ready names, while that is there.
+// The launcher starts the game itself (Play), with the folder that user\online\ready names, while that is there. Its
+// second line says whose server it is, for Local Band: host (this PC's) or guest (a friend's).
 import { spawn } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,6 +17,7 @@ const GO_ON = 3; // join: nobody is online, or the friend is not any more. host:
 const NOT_THEM = 4; // join: none of the friends found was wanted, or theirs is another version
 const LOOK_SECONDS = 6;
 const RETRY_MS = 10000;
+const AGAIN_SECONDS = 60; // before the friend who could not be joined is tried again
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const READY = join(ONLINE_DATA, 'ready');
@@ -90,11 +92,11 @@ function notReady() {
   ++turn;
   rmSync(READY, { force: true });
 }
-async function ready(folder, name, message) {
+async function ready(folder, role, name, message) {
   const mine = turn;
   await prepare(folder, await name());
   if (mine === turn) {
-    writeFileSync(READY, join(folder, 'user'));
+    writeFileSync(READY, `${join(folder, 'user')}\n${role}`);
     say(message);
   }
 }
@@ -109,11 +111,12 @@ async function host(player, folder, mayJoin) {
     server.kill();
     return FAILED;
   }
-  const code = await program('steam_host.exe', mayJoin ? ['--yield'] : [], (line, child) => {
+  const code = await program('steam_host.exe', mayJoin ? [`--yield=${yielded ? AGAIN_SECONDS : 0}`] : [], (line, child) => {
+    better = /Joining them \((\d+)\)/.exec(line)?.[1] ?? better;
     if (line.includes('Hosting through Steam')) {
       end.then(() => child.stdin.end());
       // Not at once: a friend who went online at the same moment may have the server instead.
-      ready(folder, () => wait(3000).then(() => player.online_id), 'You are online. Friends who turn on online join you. Press Play on Home.');
+      ready(folder, 'host', () => wait(3000).then(() => player.online_id), 'You are online. Friends who turn on online join you. Press Play on Home.');
     }
   });
   notReady();
@@ -139,16 +142,17 @@ const folder = join(PLAYERS, name);
 const player = await ensurePlayer(name, { ...config, own: true });
 
 let mayJoin = true; // a friend who goes online while nobody uses this PC's server
-let yielded = false;
+let yielded = false; // this PC's server ended for a friend's
+let better = ''; // that friend's SteamID
 for (;;) {
   let connected = false;
   // Not the same for everyone: two who go online together would both find nobody.
   const seconds = LOOK_SECONDS + Math.floor(Math.random() * 4);
-  const joined = await program('steam_join.exe', [`--find=${seconds}`], (line) => {
+  const joined = await program('steam_join.exe', [`--find=${seconds}`, ...(better ? [better] : [])], (line) => {
     const friend = /Connected to (.*) through Steam/.exec(line)?.[1];
     if (friend) {
       connected = true;
-      ready(folder, () => register(player), `You are online with ${friend}. Press Play on Home.`);
+      ready(folder, 'guest', () => register(player), `You are online with ${friend}. Press Play on Home.`);
     }
   });
   notReady();
@@ -160,8 +164,9 @@ for (;;) {
     yielded = false;
     continue;
   }
-  // Told to join a friend who then could not be joined: not again and again.
-  mayJoin &&= joined !== NOT_THEM && !yielded;
+  // Theirs is another version, or the player wanted none of them: not again and again.
+  mayJoin &&= joined !== NOT_THEM;
+  better = '';
   const hosted = await host(player, folder, mayJoin);
   yielded = hosted === GO_ON;
   if (hosted === FAILED) {
