@@ -2504,6 +2504,71 @@ bool KeepSongTitle(Bytes& entity) {
   return true;
 }
 
+// Who charted a song, between its artist and its score on the song list's chosen row: a text of our own, made from the
+// row's percentage, in the artist's font. RB4.exe writes it and keeps it in the middle (charter.cpp). An object's words:
+// its name, its number (its place in the entity, its serial number above), its components. All of it or nothing.
+constexpr const char* kCharterObject = "rb4pc_charter";
+bool AddCharter(Bytes& entity) {
+  SceneBlock b;
+  if (!ReadSceneBlock(entity, b)) return false;
+  for (const char* name : {"percent", "clip_up", "special_icon", "difficulty_easy", "fonts/nobel_regular_32.font", "100%", "GameObject", "GameObjectId", "uint32"})
+    if (!b.Has(name)) return false;
+  constexpr uint32_t kPercent = 0x13000E, kClipUp = 0x250008, kIcon = 0x28000A, kNext = 0x15000F, kSerial = 0x39, kPlace = 9, kObjects = 26, kDrawn = 19;
+  constexpr uint32_t kOurs = kSerial << 16 | kPlace;
+  const auto object = [&](const char* name, uint32_t id) -> size_t {
+    for (size_t i = 0; i + 1 < b.data.size(); ++i) if (b.data[i] == b.Name(name) && b.data[i + 1] == id) return i;
+    return 0;
+  };
+  const size_t from = object("percent", kPercent), end = object("difficulty_easy", kNext), at = object("special_icon", kIcon);
+  if (!from || end != from + 120 || !object("clip_up", kClipUp) || !at) return false;
+  // The places in use, a byte each; the end: the next serial number, all the objects, those that are drawn.
+  if (b.data[1] != 28 || b.data[2 + kPlace / 4] != 0x01010001) return false;
+  size_t all = 0;
+  for (size_t i = end; i + kObjects + kDrawn + 5 < b.data.size(); ++i)
+    if (b.data[i] == kSerial && b.data[i + 1] == kObjects && b.data[i + 2] == 0 && b.data[i + kObjects + 2] == kDrawn) all = i + 2;
+  if (!all) return false;
+  const auto first_id = b.data.begin() + ptrdiff_t(all);
+  const auto in_all = std::find(first_id, first_id + kObjects, kPercent);
+  const auto in_drawn = std::find(first_id + kObjects + 1, first_id + kObjects + 1 + kDrawn, kPercent);
+  if (in_all == first_id + kObjects || in_drawn == first_id + kObjects + 1 + kDrawn) return false;
+
+  // The kinds of what is made: every object first, then each object's own, from its numbers on.
+  std::vector<size_t> groups;
+  const uint32_t number = b.Name("uint32"), object_kind = b.Name("GameObject"), id_kind = b.Name("GameObjectId");
+  for (size_t i = 1; i < b.kinds.size(); ++i) if (b.kinds[i] == number && b.kinds[i - 1] != number) groups.push_back(i);
+  constexpr size_t kPercentGroup = 13, kIconGroup = 9, kGroup = 20;  // 0 the entity's root
+  if (groups.size() != 26 || groups[kPercentGroup + 1] != groups[kPercentGroup] + kGroup) return false;
+  const std::vector<uint32_t> kinds(b.kinds.begin() + ptrdiff_t(groups[kPercentGroup]), b.kinds.begin() + ptrdiff_t(groups[kPercentGroup] + kGroup));
+
+  std::vector<uint32_t> w(b.data.begin() + ptrdiff_t(from), b.data.begin() + ptrdiff_t(end));
+  // Its words: font, text, height, vertical and horizontal place (1 the middle), too long (0 as it is), the most letters.
+  enum : size_t { kFont = 88, kText = 91, kSize = 98, kAlign = 100, kJustify = 101, kFit = 102, kLetters = 113 };
+  if (w[kFont] != b.Name("fonts/nobel_regular_32.font") || w[kText] != b.Name("100%") || Number(w[kSize]) != 40.0f ||
+      w[kAlign] != 1 || w[kJustify] != 2 || w[kFit] != 0 || w[kLetters] != 4)
+    return false;
+  w[0] = b.Name(kCharterObject);
+  w[1] = kOurs;
+  w[kFont] = b.Name("fonts/nobel_regular_italic_36.font");
+  w[kText] = b.Name("");
+  w[kSize] = Word(35.0f);
+  w[kJustify] = 1;
+  w[kLetters] = 100;
+
+  // The later places first: the others stay where they are.
+  b.data.insert(in_drawn + 1, kOurs);
+  b.data[all + kObjects] = kDrawn + 1;
+  b.data.insert(b.data.begin() + ptrdiff_t(all + size_t(std::find(b.data.begin() + ptrdiff_t(all), b.data.end(), kPercent) - (b.data.begin() + ptrdiff_t(all))) + 1), kOurs);
+  b.data[all - 1] = kObjects + 1;
+  b.data[all - 2] = kSerial + 1;
+  b.data.insert(b.data.begin() + ptrdiff_t(at), w.begin(), w.end());
+  b.data[2 + kPlace / 4] = 0x01010101;
+  b.kinds.insert(std::find(b.kinds.begin(), b.kinds.end(), id_kind), 2, id_kind);
+  b.kinds.insert(b.kinds.begin() + ptrdiff_t(groups[kIconGroup]), kinds.begin(), kinds.end());
+  b.kinds.insert(std::find(b.kinds.begin(), b.kinds.end(), object_kind), object_kind);
+  entity = WriteSceneBlock(b);
+  return true;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The buttons' pictures. The game has the PS4's (ps_*) and the Xbox One's (xo_*), and RB4.exe tells it which to show
 // (lib_pad.cpp, ShowButtonsOf). Those without letters, a Steam Deck's and a Switch's are made here from the player's own
@@ -2737,6 +2802,12 @@ std::vector<std::pair<std::string, Bytes>> ScreenFixes(const ArkIndex& index, bo
     if (KeepSongTitle(entity)) out.emplace_back(title, std::move(entity));
     else Log("song title: not as this knows it, it fades out as always");
   }
+  const std::string row = "ui/songs/library_song_in_focus_large.entity_ps4";
+  if (index.Has(row)) {
+    Bytes entity = index.Load(row);
+    if (AddCharter(entity)) out.emplace_back(row, std::move(entity));
+    else Log("song list: not as this knows it, no charter on it");
+  }
   try {
     for (auto& file : ButtonPictures(index, buttons)) out.push_back(std::move(file));
   } catch (const std::exception& e) {
@@ -2780,7 +2851,7 @@ void ReadState(const fs::path& folder, Character& c) {
 
 // What the built files hold beyond the characters (ScreenFixes): a new one rebuilds them once.
 constexpr const char* kStampFile = "rb4_mods.txt";
-constexpr const char* kFilesVersion = "screen fixes 17";
+constexpr const char* kFilesVersion = "screen fixes 18";
 std::string FilesStamp(bool song_title, ButtonArt buttons) {
   return std::string(kFilesVersion) + (song_title ? ", song title" : "") +
          (buttons == ButtonArt::kColours ? ", buttons without letters" : buttons == ButtonArt::kSteamDeck ? ", Steam Deck buttons" : buttons == ButtonArt::kSwitch ? ", Switch buttons" : "");

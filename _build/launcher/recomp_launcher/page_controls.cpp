@@ -1990,7 +1990,7 @@ void App::PlayerRows(int player, std::vector<ControlRow>& rows) {
     row.id = "instrument";
     row.label = t_.controls_col_instrument;
     row.desc = Format(t_.controls_instrument_desc, std::to_string(player));
-    if (player > 1 && o.online_play) {
+    if (player > 1 && o.online_play && !o.local_band) {
       row.affects = "Online is on: only player 1 plays on this PC. Make this one player 1, or turn Online off.";
     }
     for (size_t j = 0; j < choice.values.size(); ++j) {
@@ -2073,7 +2073,7 @@ std::vector<ControlDevice> App::ControlDevices() {
           d.status += std::string(" \xC2\xB7 ") +
                       (value < labels.size() && labels[value] ? labels[value] : choice.values[value]);
         }
-        if (player > 1 && settings_.o.online_play) d.status += " \xC2\xB7 off online";
+        if (player > 1 && settings_.o.online_play && !settings_.o.local_band) d.status += " \xC2\xB7 off online";
       }
     }
     if (false)

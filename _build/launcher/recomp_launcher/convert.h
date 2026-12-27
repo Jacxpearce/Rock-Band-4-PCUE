@@ -33,6 +33,7 @@ struct ConvertSource {
   bool con = false;
   std::string title;   // UTF-8; the folder's or file's name when the song has none
   std::string artist;  // UTF-8; may be empty
+  std::string charter;  // who charted it, as its song.ini or .sng says; may be empty
   // A PlayStation 4 game: this song's source code (ForgeTool's --origin), over the conversion's (SetOrigin).
   std::string origin;
   // "Artist - Title", or the title alone.
@@ -42,6 +43,10 @@ struct ConvertSource {
 // The songs at `path`: the folder itself when it has a song.ini, the file when it is a .sng (or, for a PlayStation 4
 // game, an rb3con), else every song folder and .sng file (and rb3con) below it (6 folders deep at most, 50000 songs at most). Sorted by their labels.
 std::vector<ConvertSource> FindConvertSources(const std::filesystem::path& path);
+
+// Writes who charted a song into its add-on's folder (charter.txt), for the game's song list (RB4.exe's song_sources.cpp).
+// Nothing without a name, or when it is there already.
+void WriteCharter(const std::filesystem::path& addon, const std::string& charter);
 
 // Onyx's program next to the launcher (empty when it is not there).
 std::filesystem::path OnyxProgram(const std::filesystem::path& exe_dir);

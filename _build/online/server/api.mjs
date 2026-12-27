@@ -8,6 +8,7 @@
 // invented success, and its parameter names are logged: that is how the next ones get traced.
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { LocalBand } from './band.mjs';
 import { HOST } from './config.mjs';
 import { serveHttp } from './http.mjs';
 
@@ -150,6 +151,10 @@ export class Api {
       area: 'api', log, host: config.bind, port: config.apiPort, maxBody: 4 * 1024 * 1024,
       handle: (request) => this.#handle(request),
     });
+    this.band = new LocalBand({ db, log });
+    this.http.server.on('upgrade', (request, socket, head) => {
+      this.band.upgrade(request, socket, head).catch(() => socket.destroy());
+    });
   }
 
   async listen() {
@@ -157,6 +162,7 @@ export class Api {
   }
 
   close() {
+    this.band.close();
     return this.http.close();
   }
 
