@@ -191,8 +191,10 @@ friends are its local players 2 to 4.
 
 - One TCP connection a game, on the API's port (`GET /rb4pc/band`, upgraded), so the tunnel and the firewall rule stay
   as they are. The host's is taken from this PC only. A guest signs in with their account.
-- Guests send their controller's state at each change. The host sends its picture as JPEG, 540 lines, at most 15 a
-  second, and no more than two that a guest has not shown yet, so a slow connection gets fewer.
+- Guests send their controller's state at each change. The host sends its picture as JPEG, 540 lines, at most 30 a
+  second (shared by the guests), and no more than three that a guest has not shown yet, so a slow connection gets fewer.
+  The Steam tunnel may send 2 MB a second: Steam's own limit of 256 KB left 4 to 10 pictures. A guest gets their seat
+  when their controller first comes, so that the game knows a drum kit or guitar from the start.
 - **Step 1, built 2026-12-26:** joining, the controllers and the picture. The connection was tested with this server and
   the game's own code outside the game; not yet in two real games.
 - **Step 2, built 2026-12-26:** songs run on each PC (`local_band_song.cpp`). The host's game says which song it loads
@@ -203,6 +205,10 @@ friends are its local players 2 to 4.
   A singer's microphone goes the same way. After a pause both hold and start together again. A guest without the song
   watches the picture. With the game's code outside the game, over a line of 40 ms (8 more or less) each way, 51 hits
   came within 5 ms of their time. Not yet in two real games.
+- First test in two real games, 2026-12-26: joining and the picture work. The picture was slow, and a guest who came
+  late was there twice, as a controller and as a drum kit; both changed since, not tested again yet.
+  The picture also stayed during songs: the host took the song from the chart file it opened, and those of the disc and
+  the patched ones are in the archives. It asks the session now (`0x966F00`).
 - Step 3: leaving during a song, results, and what two real games show.
 
 ## 7. Missing or unavailable

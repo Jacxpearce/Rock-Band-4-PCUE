@@ -8,6 +8,9 @@ namespace {
 constexpr const char* kAppId = "480";
 constexpr uint32_t kAppIdNumber = 480;
 constexpr int kVirtualPort = 4; // any number, the same on both sides
+// Steam sends 256 KB a second at most unless told otherwise: too little for Local Band's pictures.
+constexpr int kConfigSendRateMin = 10, kConfigSendRateMax = 11; // k_ESteamNetworkingConfig_...
+constexpr int kBytesPerSecond = 2 * 1024 * 1024;
 
 } // namespace
 
@@ -35,6 +38,7 @@ struct Steam::Functions {
     const char* (*FriendPresence)(void*, uint64_t, const char*);
     void (*RequestPresence)(void*, uint64_t);
     void (*InitRelay)(void*);
+    bool (*SetConfig)(void*, int, int) = nullptr;
     uint32_t (*ListenP2P)(void*, int, int, const void*);
     uint32_t (*ConnectP2P)(void*, const SteamIdentity&, int, int, const void*);
     int (*Accept)(void*, uint32_t);
@@ -99,6 +103,7 @@ std::unique_ptr<Steam> Steam::Start(std::string& why) {
     api.Find(api.FriendPresence, "SteamAPI_ISteamFriends_GetFriendRichPresence");
     api.Find(api.RequestPresence, "SteamAPI_ISteamFriends_RequestFriendRichPresence");
     api.Find(api.InitRelay, "SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess");
+    api.Find(api.SetConfig, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32", false);
     api.Find(api.ListenP2P, "SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2P");
     api.Find(api.ConnectP2P, "SteamAPI_ISteamNetworkingSockets_ConnectP2P");
     api.Find(api.Accept, "SteamAPI_ISteamNetworkingSockets_AcceptConnection");
@@ -133,6 +138,10 @@ std::unique_ptr<Steam> Steam::Start(std::string& why) {
     if (!api.LoggedOn(steam->user)) {
         why = "Steam is offline. Sign in to it and try again.";
         return nullptr;
+    }
+    if (api.SetConfig) { // both the same, as Valve's header asks
+        api.SetConfig(utils, kConfigSendRateMax, kBytesPerSecond);
+        api.SetConfig(utils, kConfigSendRateMin, kBytesPerSecond);
     }
     api.InitRelay(utils);
     return steam;
