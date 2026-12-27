@@ -10,7 +10,7 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.3.4**
+**Latest version: 1.3.5**
 
 [Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
@@ -59,6 +59,7 @@ The game is drawn by this project's own renderer, not by PS4 graphics emulation.
 - **NVIDIA Reflex** for less delay on GeForce cards.
 - **Quality settings:** detail level, shadows, ambient occlusion, fog and light beams, bloom, depth of field,
   antialiasing, texture filtering and sharpness, and HDR (experimental).
+- **AMD FSR 3.1** for the stage, the band and the crowd: finer edges, at the full size (Native) or enlarged to it.
 - **AMD FSR 1**, sharpening and brightness.
 
 ## Instruments and controls
@@ -206,6 +207,8 @@ and `launcher_*.log` (the launcher).
   - a main menu that goes around ([#28](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/28))
   - less delay in the normal audio ([#29](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/29))
   - even pictures with V-Sync off ([#30](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/30))
+  - AMD FSR 3.1 for the stage ([#32](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/32))
+  - steadier ray traced shadows on bumpy surfaces ([#33](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/33))
 - [carlallen](https://github.com/carlallen): hid Get More Songs
   ([#8](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/8)) and fixed the black screen with sound
   ([#9](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/9)).
