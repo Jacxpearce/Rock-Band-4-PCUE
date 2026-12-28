@@ -2,7 +2,7 @@
   <img src="_build/launcher/res/icon.png" alt="Rock Band 4 PC icon: a drum head printed with a speaker" width="160">
 </p>
 
-<h1 align="center">Rock Band 4 PC Unrivaled Edition</h1>
+<h1 align="center">Rock Band 4 PC: Unrivaled Edition</h1>
 
 <p align="center"><b>A native PC port of Rock Band 4, built from your own PlayStation 4 copy.</b></p>
 
@@ -27,7 +27,7 @@
    installed. A dump of version 2.21 also works.
    - the **base game** (required)
    - **update 2.21** (required)
-   - Rivals (optional)
+   - Rivals (optional, Required for online play)
 3. **Open `Rock Band 4 Launcher.exe`** and choose any one of those packages, or a dump's `eboot.bin`. The launcher
    tells you if the base game or the update is missing. Installing takes 10 to 30 minutes.
 4. **Press Play.**
@@ -38,8 +38,8 @@ Turn on beta versions there to get the test builds too, from
 
 | You need | |
 |---|---|
-| **System** | Windows 10 or 11 |
-| **Graphics card** | GTX 1660 Super / Radeon RX 5600 XT or better |
+| **System** | Windows 10 22H2 or Higher |
+| **Graphics card** | Lowest tested is an AMD Radeon 740M |
 | **Processor** | x86-64 with at least 4 cores |
 | **Memory** | 16 GB |
 | **Free space** | About 24 GB, plus your songs |
