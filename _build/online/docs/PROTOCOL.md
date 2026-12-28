@@ -323,7 +323,7 @@ Start menu (More Options, Online Show) and goes on from the green room as always
 3. The song with the most votes, or one of those, is shown as the winner for 3.5 seconds, or 8 when the band voted for
    different ones, and is then a setlist of one. Nobody has to confirm it. When every game has
    loaded it, the band picks instruments and difficulties and plays.
-4. After it the leader's "next" leads to the next vote, and after the last song to the green room.
+4. After it the leader's "next" or "library" leads to the next vote, and after the last song to the green room.
 
 Every member of the band has to have a game that says `RB4PC_Show`. Without that the band picks songs as usual.
 
