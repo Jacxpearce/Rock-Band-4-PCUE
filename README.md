@@ -105,7 +105,8 @@ Press Start in the game and choose **RB4PC Settings**. These change while you pl
 - **Gameplay:** Precision Mode, Drunk Mode, Start on Expert, the same track speed for everyone, Overdrive gain, and
   Overdrive in Practice. **More Options** has Two Guitars (the bass plays the guitar's notes; online, everyone turns it
   on) and Rockudrama without the songs of the disc and Rivals.
-- **Sound:** mute on a miss, overstrum sound, whammy bend and the crowd in the menus.
+- **Sound:** mute on a miss, overstrum sound, whammy bend, the crowd in the menus, and the volume of a song's guitar, bass,
+  drums and vocals, each by itself (for songs that have them on tracks of their own).
 - **HUD:** hide it, or move and hide its parts one by one.
 - **Track:** hit effects, track shine, full combo marker, solo callouts, the blue streak pattern, note colors, and the
   highway: your track skin, black, or a PNG of your own from `highways\`.
