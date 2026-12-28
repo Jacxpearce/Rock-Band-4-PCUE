@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 21:05:56 +0100
+Subject: [PATCH] Start screen: green starts each time, not only as the first
+ green since the game began
+
+---
+ src/rb4native/host/lib_pad.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/rb4native/host/lib_pad.cpp b/src/rb4native/host/lib_pad.cpp
+index a844c1f..59ee7af 100644
+--- a/src/rb4native/host/lib_pad.cpp
++++ b/src/rb4native/host/lib_pad.cpp
+@@ -749,7 +749,8 @@ void ApplyGreenStart(int player, OrbisPadData& data) {
+     const bool hit = device == OrbisPadDeviceClass::Drum && (b & (0x4 | 0x800));  // a pad or a cymbal, no button
+     const bool green = !hit && ((b & 0x4000) || ((guitar.frets | guitar.solo_frets) & 1));
+     static std::array<bool, 4> was_green{};
+-    const bool pressed = green && !std::exchange(was_green[size_t(player - 1)], green);
++    const bool before = std::exchange(was_green[size_t(player - 1)], green);  // each time: also as it is let go
++    const bool pressed = green && !before;
+     is_start = green && (is_start || (pressed && TitleWaitsForPlayer()));
+     if (!is_start) return;
+     data.buttons = static_cast<Buttons>((b & ~0x4000u) | 0x8);
