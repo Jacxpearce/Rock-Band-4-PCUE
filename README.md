@@ -101,6 +101,7 @@ Up to **four players**, each with their own controller and instrument. Set them 
 ## Options in the Start menu
 
 Press Start in the game and choose **RB4PC Settings**. These change while you play, without a restart.
+They are in the main menu too: Settings > **RB4PC Settings**.
 
 - **Song speed** from 50% to 200%, and **track speed** in steps of 0.05.
 - **Autoplay** for everyone, or only for guitar, bass, drums or vocals.
