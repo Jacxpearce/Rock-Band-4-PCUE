@@ -175,7 +175,8 @@ inline constexpr std::array<const char*, 2> kAutoStrumValues{"off", "on"};
 // output's gamma, a step 0.08), and trilinear filtering for the scene's textures. Anisotropic filtering is the
 // launcher's own row (anisotropic_override), which the game reads too.
 inline constexpr std::array<const char*, 4> kSharpeningValues{"off", "low", "medium", "high"};
-// AMD FSR 3.1 for the venue, the band and the crowd (RB4.exe's rb4/renderer/temporal.h), Settings > Graphics too.
+// AMD FSR 3.1 for the venue, the band and the crowd, the menus' background and the note tracks (RB4.exe's
+// rb4/renderer/temporal.h and tracks.h), Settings > Graphics too.
 inline constexpr std::array<const char*, 5> kFsr3Values{"off", "native", "quality", "balanced", "performance"};
 // At most 6 values a row (GameTexts::choice_values).
 inline constexpr std::array<const char*, 5> kBrightnessValues{"-2", "-1", "0", "1", "2"};
