@@ -138,6 +138,7 @@ inline constexpr std::array<Toggle, 14> kToggles{{
     {.cvar = "rb4_lyrics_one_line", .default_value = false, .group = ToggleGroup::kGame, .needs = "rb4_lyrics"},
     // RB4.exe's (input/instrument_report.cpp).
     {.cvar = "rb4_swap_cymbals", .default_value = false, .group = ToggleGroup::kGame},
+    // RB4.exe's (intro.cpp).
     {.cvar = "rb4_skip_intro", .default_value = false, .group = ToggleGroup::kGame},
     // RB4.exe's (stage_kit.cpp): a song's lights for lights in the room.
     {.cvar = "rb4_stage_kit_broadcast", .default_value = false, .group = ToggleGroup::kStageKit},

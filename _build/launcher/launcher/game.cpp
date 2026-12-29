@@ -20,7 +20,7 @@ const GameTexts& GameTextsFor(uint32_t) {
                   "Box behind the lyrics", "A black box behind the words, so they are easier to read.",
                   "Only the current line", "The line being sung, without the next one under it.",
                   "Swap drum pads and cymbals", "For a drum kit or adapter whose pads play as cymbals.",
-                  "Skip the intro", "The game opens on its title screen, without the logo's movie.",
+                  "Skip the intro", "The game opens on its title screen, without the rating, notices and logo.",
                   "Broadcast on the network", "Stage Kit commands, for StageKitPied and programs like it.",
                   "WLED", "The game lights a WLED device itself, with no other program.",
                   "Automatically turn on/off", "The WLED device on when the game starts, and off when you are back here."},
@@ -48,8 +48,9 @@ const GameTexts& GameTextsFor(uint32_t) {
                       "On, a hit that the kit calls a cymbal is a pad, and the other way round. The kick pedals and the kit's "
                       "buttons stay as they are. For kits that the PC sees as a controller, such as with some Xbox 360 MIDI "
                       "Pro Adapters. It applies the next time the game starts.",
-                      "On, the game goes from the rating to its title screen as soon as it has loaded what it "
-                      "needs, without the Harmonix logo's movie. Off: as on the console.",
+                      "On, the game shows its title screen as soon as it can: no rating, no notices and no Harmonix logo. "
+                      "What the title screen does not need loads behind it, and it takes no presses until that is there. "
+                      "Off: as on the console. It applies the next time the game starts.",
                       "On, the game sends the lights of the song you play over your network, as commands of the Rock Band "
                       "Stage Kit (UDP port 21070), for a program such as StageKitPied:\n"
                       "github.com/Blasteroids/StageKitPied\nSongs with fog cues send those too. Has flashing lights. It applies the next time the game starts.",
