@@ -115,6 +115,8 @@ They are in the main menu too: Settings > **RB4PC Settings**.
 - **Stage:** the venue, its frame rate and filters, a black background, Performance Mode, and the main menu's theme and logo.
 - **Graphics:** the settings from the main menu's Settings > Graphics that need no restart.
 - **Lyrics Color:** the color of the karaoke lyrics as they are sung.
+- **Skip Song Outro** (Gameplay > More Options): back to the Music Library at once after a song, without the closing shot.
+  Off by default. Online the shot always plays.
 
 Songs played below 100% speed, with autoplay, in Drunk Mode, or on bass with Two Guitars don't save a score.
 

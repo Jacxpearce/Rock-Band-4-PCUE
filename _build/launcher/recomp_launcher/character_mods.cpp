@@ -2277,7 +2277,7 @@ constexpr const char* kMoreGameplayPage = R"(
   (view {$this get_auto_list_view})
   (enter
     {$this setup_confirm_actions 'More Options'
-      ({rb4pc_option 18} {rb4pc_option 17} {rb4pc_option 14} {rb4pc_online_show} overshell_return)})
+      ({rb4pc_option 18} {rb4pc_option 17} {rb4pc_option 14} {rb4pc_online_show} {rb4pc_option 19} overshell_return)})
   (SELECT_MSG
     {local $list_data {($objId UIListCom) get_data_in_column token}}
     {switch $list_data
@@ -2286,6 +2286,7 @@ constexpr const char* kMoreGameplayPage = R"(
       (('Drunk Mode: On (no scores)' 'Drunk Mode: Off') {rb4pc_option 14 {$this get_ui_list} 2})
       (('Online Show: Off' 'Online Show: 3 Songs' 'Online Show: 5 Songs' 'Online Show: 8 Songs')
         {rb4pc_online_show 1 {$this get_ui_list} 3})
+      (('Skip Song Outro: On' 'Skip Song Outro: Off') {rb4pc_option 19 {$this get_ui_list} 4})
       (overshell_return {$this show_state 86})}
     {$this trigger_select_effects})
   (on_cancel {$this show_state 86} {$this trigger_cancel_effects})
@@ -2938,7 +2939,7 @@ void ReadState(const fs::path& folder, Character& c) {
 
 // What the built files hold beyond the characters (ScreenFixes): a new one rebuilds them once.
 constexpr const char* kStampFile = "rb4_mods.txt";
-constexpr const char* kFilesVersion = "screen fixes 21, instruments while playing";
+constexpr const char* kFilesVersion = "screen fixes 22, Skip Song Outro, instruments while playing";
 std::string FilesStamp(bool song_title, ButtonArt buttons) {
   return std::string(kFilesVersion) + (song_title ? ", song title" : "") +
          (buttons == ButtonArt::kColours ? ", buttons without letters" : buttons == ButtonArt::kSteamDeck ? ", Steam Deck buttons" : buttons == ButtonArt::kSwitch ? ", Switch buttons" : "");
