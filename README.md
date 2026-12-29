@@ -112,7 +112,7 @@ They are in the main menu too: Settings > **RB4PC Settings**.
 - **HUD:** hide it, or move and hide its parts one by one.
 - **Track:** hit effects, track shine, full combo marker, solo callouts, the blue streak pattern, note colors, and the
   highway: your track skin, black, or a PNG of your own from `highways\`.
-- **Stage:** the venue, its frame rate and filters, a black background, Performance Mode, and the main menu's theme and logo.
+- **Stage:** the venue (Random plays none twice until all have been seen), its frame rate and filters, a black background, Performance Mode, and the main menu's theme and logo.
 - **Graphics:** the settings from the main menu's Settings > Graphics that need no restart.
 - **Lyrics Color:** the color of the karaoke lyrics as they are sung.
 
