@@ -686,12 +686,14 @@ constexpr KnownSourceName kKnownSources[] = {
     {"st", "Stage Tour"},
     {"stdlc", "Stage Tour DLC"},
     {"djh", "DJ Hero"},
+    {"fnfestival", "Fortnite Festival"},
 };
 // Other codes and names community songs have for them, as their letters and digits (song_sources.cpp, PortedCode).
 constexpr KnownSourceName kOtherCodes[] = {
     {"gdrb", "greenday"},     {"rbgd", "greenday"},      {"greendayrb", "greenday"}, {"greendayrockba", "greenday"},
     {"rockbandgreenday", "greenday"}, {"greendayrockband", "greenday"},
     {"bandhero2", "bh2"},     {"bandheroii", "bh2"},     {"lrb", "lego"},
+    {"fnf", "fnfestival"},    {"fortnitefestival", "fnfestival"},
 };
 
 std::string LowerAscii(std::string text) {
