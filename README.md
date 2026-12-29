@@ -148,6 +148,8 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   songs, with character moods, camera cuts and lip-sync.
 - **Song sources:** the song list shows where each song comes from, such as Rock Band DLC by game, Rock Band Network,
   Guitar Hero by game, Fortnite Festival, Clone Hero, or a source you choose.
+- **New songs:** sorted by song source, the song list starts with the songs you added last (up to 50), under "Newly
+  Acquired". More than 50 added together go straight under their own source.
 - **Charter:** the chosen song shows who charted it, between the artist and your score.
 - **Song search:** start typing in the song list and the search opens. Backspace deletes, and Enter finishes. Keys that
   play as a controller (Controls > Keyboard) only type once it is open.
