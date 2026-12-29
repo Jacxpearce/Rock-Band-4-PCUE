@@ -58,8 +58,10 @@ The game is drawn by this project's own renderer, not by PS4 graphics emulation.
 - **NVIDIA Reflex** for less delay on GeForce cards.
 - **Quality settings:** detail level, shadows, ambient occlusion, fog and light beams, bloom, depth of field,
   antialiasing, texture filtering and sharpness, and HDR (experimental).
-- **AMD FSR 3.1** for the stage, the band and the crowd, the note tracks and the menus' moving backgrounds: finer edges, at
-  the full size (Native) or enlarged to it. The note tracks are always drawn at the full size.
+- **AMD FSR** for the stage, the band and the crowd, the note tracks and the menus' moving backgrounds: finer edges, at
+  the full size (Native) or enlarged to it. The note tracks are always drawn at the full size. It is FSR 3.1, or FSR 4 on
+  the Radeon cards that have it. FSR 4 needs AMD's `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll` in
+  the folder `upscaling\` next to the game, and an `RB4.exe` built with AMD's SDK ([For developers](#for-developers)).
 - **AMD FSR 1**, sharpening and brightness.
 
 ## Instruments and controls
@@ -256,7 +258,9 @@ Thanks also to the Guitar Hero World Tour: Definitive Edition modding community,
 ## For developers
 
 You need Windows with **Visual Studio 2022 or later Build Tools** (C++, plus the **C++ Clang Compiler for Windows**
-component), CMake, Ninja and Git. Then run `_build\build_all.bat`. The first build takes 20 to 60 minutes. It:
+component), CMake, Ninja and Git. For AMD FSR 4, also unpack AMD's FSR SDK 2.4.0 and set the environment variable
+`RB4_FSR_SDK` to its folder `Kits\FidelityFX`; without it the game is built with FSR 3.1 alone, and the build says so.
+Then run `_build\build_all.bat`. The first build takes 20 to 60 minutes. It:
 
 1. clones [mothership-q/shadPS4-rb4](https://github.com/mothership-q/shadPS4-rb4) (branch `rb4dx`, commit `39e61201`)
    into `_build\src` and applies `_build\patches\` in order;
