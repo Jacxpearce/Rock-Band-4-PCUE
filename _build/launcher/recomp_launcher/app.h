@@ -47,6 +47,7 @@
 namespace launcher {
 struct OptionRow;
 }
+#include "hue.h"
 #include "settings.h"
 #include "stage_kit.h"
 #include "texts.h"
@@ -669,6 +670,9 @@ class App {
   void WledPower(bool on);
   std::string wled_on_;  // the device turned on for the game, to turn off after it
   std::future<void> wled_power_;
+  // Settings > Stage Kit > Philips Hue (Rock Band 4; hue.h): the connection to the bridge, saved once it is made.
+  void PollHue();
+  HueConnection hue_;
   std::optional<UpdateCheck> updates_;
   Update update_;
   OnlineRun online_;           // the Online tab's switch (Options::online_play)

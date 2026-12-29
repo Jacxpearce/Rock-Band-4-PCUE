@@ -23,7 +23,8 @@ const GameTexts& GameTextsFor(uint32_t) {
                   "Skip the intro", "The game opens on its title screen, without the logo's movie.",
                   "Broadcast on the network", "Stage Kit commands, for StageKitPied and programs like it.",
                   "WLED", "The game lights a WLED device itself, with no other program.",
-                  "Automatically turn on/off", "The WLED device on when the game starts, and off when you are back here."},
+                  "Automatically turn on/off", "The WLED device on when the game starts, and off when you are back here.",
+                  "Philips Hue", "Your Hue lights follow the song, through their bridge."},
       .toggle_help = {"While Discord is open on this PC, your profile shows Playing Rock Band 4, with the main menu "
                       "or the song you play (its title, artist and time). Off: Discord shows nothing from the game.",
                       "When the render resolution (Display) is lower than the window or screen, AMD FidelityFX Super "
@@ -57,7 +58,11 @@ const GameTexts& GameTextsFor(uint32_t) {
                       "song. If another program lights the same device, turn that off there. Has "
                       "flashing lights. It applies the next time the game starts.",
                       "On, the launcher turns your WLED device on when the game starts, and off when the game closes and you "
-                      "are back in the launcher. Between songs it shows its own effect. Off: it stays as you left it."},
+                      "are back in the launcher. Between songs it shows its own effect. Off: it stays as you left it.",
+                      "On, the game shows the song's lights on the lights of a Hue entertainment area, and gives them back "
+                      "after the song. Make the area in the Hue app first, and close Hue Sync: the bridge takes one "
+                      "program at a time. If the lights come late or early, change Lights Ahead in the song's Start menu: "
+                      "RB4PC Settings > Visuals > Graphics > Picture. Has flashing lights. It applies the next time the game starts."},
       .choices = {"Player 1's instrument", "What the game sees player 1's controller as.",
                   "Player 2's instrument", "What the game sees player 2's controller as.",
                   "Player 3's instrument", "What the game sees player 3's controller as.",
