@@ -10,7 +10,7 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.4.7**
+**Latest version: 1.4.8**
 
 [Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
@@ -130,6 +130,7 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   friend is online, the launcher asks whom to join.
 - Invisible in Steam? Friends can't find you then, but your PC still joins them. At least one of you has to be visible.
 - One player per PC. Up to three players have been tested together.
+- **Setlist length** (Create Session): one, two or three songs for each player.
 - Online and offline play share one save and your trophies.
 - It never contacts Sony or Harmonix.
 - Playing over a VPN works too, with the files in `online\`.
@@ -150,6 +151,8 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Charter:** the chosen song shows who charted it, between the artist and your score.
 - **Song search:** start typing in the song list and the search opens. Backspace deletes, and Enter finishes. Keys that
   play as a controller (Controls > Keyboard) only type once it is open.
+- **Stage Kit** (Settings → Stage Kit): lights in your room follow the song, as a Rock Band Stage Kit does: a WLED device, which
+  can turn on and off with the game, or a program that takes its commands from the network, such as [StageKitPied](https://github.com/Blasteroids/StageKitPied).
 - **Lyrics on screen** (Settings → General): karaoke while you play, for songs with vocals.
 - **Song title stays on screen** (Settings → General): the title and artist, for the whole song.
 - **Custom characters:** add Guitar Hero World Tour: Definitive Edition character mods on the **Mods** tab, about ten at
@@ -230,7 +233,7 @@ and `launcher_*.log` (the launcher).
   - Overdrive with the voice from a short shout ([#46](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/46))
   - every RB4PC Settings option in the main menu, and arrows and scroll bars for the mouse ([#47](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/47))
   - wireless controllers stay on while nobody uses them ([#48](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/48))
-- [carlallen](https://github.com/carlallen): hid Get More Songs
+- [carlallen](https://github.com/carlallen): hid Get More Songs, Stage Kit lights ([#49](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/49))
   ([#8](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/8)) and fixed the black screen with sound
   ([#9](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/9)).
 - The players who sent builds and logs.
