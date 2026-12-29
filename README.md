@@ -196,6 +196,7 @@ and `launcher_*.log` (the launcher).
 
 **Contributors**
 
+- [Jazzverso](https://github.com/jazzverso): Log Analysis and testing
 - [shreddingvegeta](https://github.com/shreddingvegeta): online play (RB4PC Online), ultrawide support and the quad
   permute fix.
 - [Xyberlix](https://github.com/Xyberlix):
@@ -236,13 +237,13 @@ and `launcher_*.log` (the launcher).
 - [carlallen](https://github.com/carlallen): hid Get More Songs, Stage Kit lights ([#49](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/49))
   ([#8](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/8)) and fixed the black screen with sound
   ([#9](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/9)).
-- The players who sent builds and logs.
+- The players who sent logs, and play tested
 
-**Projects this is built with**
+**Repositories this project uses**
 
 - [shadPS4](https://github.com/shadps4-emu/shadPS4) (GPL-2.0-or-later): PS4 libraries
 - [shadPS4-rb4](https://github.com/mothership-q/shadPS4-rb4) fork (GPL-2.0-or-later): graphics fixes
-- [Bloodborne PC port](https://github.com/Supermedo/bloodborne_pc) (GPL-2.0-or-later): several graphics fixes
+- [Bloodborne PC port](https://github.com/Supermedo/bloodborne_pc) (GPL-2.0-or-later): graphics fixes
 - [GXNova Launcher](https://github.com/ElGuslml/GXNovaLauncher) by Gustavo Garcia (MIT)
 - [My LibForge fork](https://github.com/Jacxpearce/LibForge) (LGPL 2.1): song conversion
 - [Onyx](https://github.com/mtolly/onyx) by mtolly (GPL v3): Clone Hero songs into Rock Band 3 packages
