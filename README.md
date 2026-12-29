@@ -158,6 +158,7 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Custom characters:** add Guitar Hero World Tour: Definitive Edition character mods on the **Mods** tab, about ten at
   once. Pick the character's costume in the Rock Shop, then wear head 6 (female) or head 7 (male) and the Messy Short hair.
 - **Rock Shop: everything unlocked** (Settings → General): every outfit piece, instrument and track skin free.
+- **Venues: all unlocked** (Settings → General): the venues that Rockudrama opens, open from the start. On by default.
 
 ## Made for PC
 

@@ -13,6 +13,7 @@ const GameTexts& GameTextsFor(uint32_t) {
       .toggles = {"Discord status", "Show the song you play on your Discord profile.",
                   "AMD FSR 1", "Sharper enlarging when the render resolution is below your screen's.",
                   "Rock Shop: everything unlocked", "Every outfit piece, instrument and track skin free in the Rock Shop.",
+                  "Venues: all unlocked", "The venues that Rockudrama opens, open from the start.",
                   "Star sound", "The ding each time the band earns a star in a song.",
                   "Song title stays on screen", "The song's title and artist, for the whole song.",
                   "Lyrics", "The song's words at the top of the screen while you play, as karaoke.",
@@ -32,6 +33,9 @@ const GameTexts& GameTextsFor(uint32_t) {
                       "nothing: the picture is then scaled down, which smooths its edges (supersampling).",
                       "The game's own Rock Shop cheat: any piece, locked by the campaign or not, can be taken free "
                       "(the shop marks it CHEAT! (UNLOCKED)). Off: the shop as the game has it.",
+                      "On, the venues that Rockudrama opens chapter by chapter all count as opened, so Random picks from "
+                      "them too. The ones that came with Rivals need Rivals. Your save stays as it is, and online it is as "
+                      "in the game. Off: only those you have opened count. It applies the next time the game starts.",
                       "On, a sound plays each time the band's score earns another star during a song. Off: the "
                       "stars still fill on screen, silently, as in Practice.",
                       "On, the title and artist shown when a song starts stay until it ends. Off: they fade out after "
