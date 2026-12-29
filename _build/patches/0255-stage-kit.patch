@@ -9,9 +9,9 @@ Subject: [PATCH] rb4native: Stage Kit: a song's lighting cues as its commands
  src/rb4native/host/quit_prompt.cpp  |   4 +
  src/rb4native/host/runtime.cpp      |   4 +
  src/rb4native/host/stage.cpp        |   4 +
- src/rb4native/host/stage_kit.cpp    | 481 ++++++++++++++++++++++++++++++++++++++++++++++++++++
- src/rb4native/host/stage_kit_show.h | 515 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- 6 files changed, 1010 insertions(+)
+ src/rb4native/host/stage_kit.cpp    | 482 +++++++++++++++++++++++++++++++++
+ src/rb4native/host/stage_kit_show.h | 515 ++++++++++++++++++++++++++++++++++++
+ 6 files changed, 1011 insertions(+)
  create mode 100644 src/rb4native/host/stage_kit.cpp
  create mode 100644 src/rb4native/host/stage_kit_show.h
 
@@ -51,15 +51,22 @@ index 88c40aa4..b40605f6 100644
  }
  
 diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
-index 107f8b3d..d9134d55 100644
+index 107f8b3d..e577064d 100644
 --- a/src/rb4native/host/runtime.cpp
 +++ b/src/rb4native/host/runtime.cpp
-@@ -91,6 +91,8 @@ void PatchVocalOverdrive();     // vocal_overdrive.cpp
+@@ -84,6 +84,7 @@ std::vector<LoadedModule>& Modules() {
+     return modules;
+ }
+ 
++void StageKitOff();       // stage_kit.cpp
+ void PatchSongSources();  // song_sources.cpp
+ void PatchStartMenu();    // start_menu.cpp
+ void PatchInstrumentVolumes();  // instrument_volumes.cpp
+@@ -91,6 +92,7 @@ void PatchVocalOverdrive();     // vocal_overdrive.cpp
  void PatchSettingsPage();  // settings_page.cpp
  void PatchQuitItem();  // quit_prompt.cpp
  void PatchLyrics();       // lyrics.cpp
 +void PatchStageKit();     // stage_kit.cpp
-+void StageKitOff();       // stage_kit.cpp
  void PatchVisuals();      // visuals.cpp
  void PatchTitleScreen();  // title_screen.cpp
  void PatchSearchTyping();  // search_typing.cpp
@@ -103,10 +110,10 @@ index 7c1f7050..f65adac5 100644
          if (name.starts_with("ui/background")) return DrawMenuBackground(result, drawer, entity, params, previous);
 diff --git a/src/rb4native/host/stage_kit.cpp b/src/rb4native/host/stage_kit.cpp
 new file mode 100644
-index 00000000..6d813b84
+index 00000000..5d937fe9
 --- /dev/null
 +++ b/src/rb4native/host/stage_kit.cpp
-@@ -0,0 +1,481 @@
+@@ -0,0 +1,482 @@
 +// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -343,6 +350,7 @@ index 00000000..6d813b84
 +
 +SYSV void ChartLoaded(ChartFile* file) {
 +    reinterpret_cast<SYSV void (*)(ChartFile*)>(GameImageBase() + kChartLoaded)(file);
++    if (!file->chart || !file->times) return;
 +    const auto beat = [&](u32 tick) { return file->times->table->beat_of(file->times, float(tick)); };
 +    std::array<std::vector<Note>, kInstruments> all;
 +    // `lanes`: only the notes of just these; 0: all. A snare hit with a cymbal is none, as in Rock Band 3.

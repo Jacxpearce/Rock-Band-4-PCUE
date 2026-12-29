@@ -757,6 +757,7 @@ void App::WaitForTasks() {
   if (clone_hero_conversion_.Get().state == Conversion::State::kRunning) {
     Log("closing: the Clone Hero library's making stopped");
     clone_hero_conversion_.Cancel();
+    SaveCloneHeroIndex(exe_dir_, clone_hero_conversion_.Get(), clone_hero_saved_);
   }
   WaitLogged(characters_read_, "the characters' reading");
   // A conversion stops (its song's Onyx with it); the package it was making is not written.

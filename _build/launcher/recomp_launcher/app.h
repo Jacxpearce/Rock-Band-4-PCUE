@@ -894,6 +894,8 @@ class App {
   bool clone_hero_remove_others_ = false;  // the next reading removes the songs of folders chosen before
   bool clone_hero_rescan_ = false;  // the folder changed while it was read or made: again after
   Conversion::State clone_hero_seen_ = Conversion::State::kIdle;
+  std::set<size_t> clone_hero_saved_;                          // the songs of this conversion that the index has already
+  std::chrono::steady_clock::time_point clone_hero_saved_at_;  // and when it was looked at for them
   std::string convert_notice_;
   bool convert_notice_error_ = false;
   int convert_focus_kind_ = 0;  // the footer's hints: 0 a button, 1 a song to convert, 2 a song converted
