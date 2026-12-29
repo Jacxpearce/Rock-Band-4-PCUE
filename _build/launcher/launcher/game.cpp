@@ -68,7 +68,7 @@ const GameTexts& GameTextsFor(uint32_t) {
                   "Player 2's auto strum", "Playing guitar, the frets play notes without strumming.",
                   "Player 3's auto strum", "Playing guitar, the frets play notes without strumming.",
                   "Player 4's auto strum", "Playing guitar, the frets play notes without strumming.",
-                  "AMD FSR 3.1 (stage)", "Smoother edges on the stage and the band. For any graphics card.",
+                  "AMD FSR 3.1", "Smoother edges on the stage, the band, the note tracks and the menus' backgrounds.",
                   "Sharpening", "AMD CAS-style sharpening (RCAS) of the whole picture.",
                   "Brightness", "Lighter or darker than the game's own picture.",
                   "Texture filtering", "How smoothly textures blend into the distance.",
@@ -113,8 +113,9 @@ const GameTexts& GameTextsFor(uint32_t) {
           nullptr, nullptr, nullptr,
           "The stage, the band and the crowd are made from several pictures, for finer edges that crawl less. Native draws "
           "them at the render resolution: the best picture, and the most work for the graphics card. Quality, Balanced and "
-          "Performance draw them 1.5, 1.7 and 2 times smaller and enlarge them, which is faster than Native. The highway and "
-          "the notes stay as sharp as they are. It can change while the game runs (Settings, RB4PC Settings).",
+          "Performance draw them 1.5, 1.7 and 2 times smaller and enlarge them, which is faster than Native. The same goes "
+          "for the menus' moving backgrounds. The note tracks get the finer edges too, but are always drawn at the render "
+          "resolution, and the text stays as it is. It can change while the game runs (Settings, RB4PC Settings).",
           "Sharpens the final picture with AMD's Robust Contrast Adaptive Sharpening, at any render resolution, with "
           "AMD FSR 1 or without it. Low is subtle; High is strong and can show halos on the highway's edges.",
           "The picture's gamma: each step a little lighter or darker than the game's own (the middle). For a dark "

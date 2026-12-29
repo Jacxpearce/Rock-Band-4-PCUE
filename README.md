@@ -58,7 +58,8 @@ The game is drawn by this project's own renderer, not by PS4 graphics emulation.
 - **NVIDIA Reflex** for less delay on GeForce cards.
 - **Quality settings:** detail level, shadows, ambient occlusion, fog and light beams, bloom, depth of field,
   antialiasing, texture filtering and sharpness, and HDR (experimental).
-- **AMD FSR 3.1** for the stage, the band and the crowd: finer edges, at the full size (Native) or enlarged to it.
+- **AMD FSR 3.1** for the stage, the band and the crowd, the note tracks and the menus' moving backgrounds: finer edges, at
+  the full size (Native) or enlarged to it. The note tracks are always drawn at the full size.
 - **AMD FSR 1**, sharpening and brightness.
 
 ## Instruments and controls
