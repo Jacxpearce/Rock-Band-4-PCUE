@@ -1,5 +1,5 @@
 // Settings > Stage Kit (Rock Band 4): what is typed there, checked as the game reads it
-// (src/rb4native/host/stage_kit_show.h, ParseLeds and ParseColors; patches/0245-stage-kit.patch).
+// (src/rb4native/host/stage_kit_show.h, ParseLeds and ParseColors; patches/0255-stage-kit.patch).
 
 #pragma once
 

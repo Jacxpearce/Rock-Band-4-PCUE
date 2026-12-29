@@ -15,10 +15,10 @@ Subject: [PATCH] rb4native: Stage Kit: a song's lighting cues as its commands
  create mode 100644 src/rb4native/host/stage_kit_show.h
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 0b4b573f..921f3b78 100644
+index f3f2de48..d8023489 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1264,6 +1264,8 @@ set(RB4NATIVE_SOURCES
+@@ -1267,6 +1267,8 @@ set(RB4NATIVE_SOURCES
      src/rb4native/host/visuals.cpp
      src/rb4native/host/settings_page.cpp
      src/rb4native/host/stage.cpp
@@ -28,10 +28,10 @@ index 0b4b573f..921f3b78 100644
      src/rb4native/host/stage.h
      src/rb4native/host/visuals.h
 diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
-index 2a73a9d8..ac5143fc 100644
+index 107f8b3d..020b9242 100644
 --- a/src/rb4native/host/runtime.cpp
 +++ b/src/rb4native/host/runtime.cpp
-@@ -90,6 +90,7 @@ void PatchInstrumentVolumes();  // instrument_volumes.cpp
+@@ -91,6 +91,7 @@ void PatchVocalOverdrive();     // vocal_overdrive.cpp
  void PatchSettingsPage();  // settings_page.cpp
  void PatchQuitItem();  // quit_prompt.cpp
  void PatchLyrics();       // lyrics.cpp
@@ -39,7 +39,7 @@ index 2a73a9d8..ac5143fc 100644
  void PatchVisuals();      // visuals.cpp
  void PatchTitleScreen();  // title_screen.cpp
  void PatchSearchTyping();  // search_typing.cpp
-@@ -804,6 +805,7 @@ void PrepareImage(const fs::path& game_folder) {
+@@ -806,6 +807,7 @@ void PrepareImage(const fs::path& game_folder) {
      PatchQuitItem();
      PatchPlayOptions();
      PatchLyrics();
@@ -48,7 +48,7 @@ index 2a73a9d8..ac5143fc 100644
      PatchTitleScreen();
      PatchSearchTyping();
 diff --git a/src/rb4native/host/stage.cpp b/src/rb4native/host/stage.cpp
-index d75aa9c7..98c24b01 100644
+index 7c1f7050..f65adac5 100644
 --- a/src/rb4native/host/stage.cpp
 +++ b/src/rb4native/host/stage.cpp
 @@ -38,6 +38,9 @@
