@@ -123,7 +123,7 @@ inline constexpr std::array<Language, 0> kLanguages{};
 // drawn there for this game): AMD FSR 1 (rb4_fsr) for a picture smaller than the window.
 // Settings > Game also: the Rock Shop with everything unlocked (rb4_rock_shop_unlocked: the game's own Rock Shop cheat,
 // any piece taken free).
-inline constexpr std::array<Toggle, 14> kToggles{{
+inline constexpr std::array<Toggle, 15> kToggles{{
     {.cvar = "rb4_discord_presence", .default_value = true, .group = ToggleGroup::kGame},
     {.cvar = "rb4_fsr", .default_value = false, .group = ToggleGroup::kUpscaling},
     {.cvar = "rb4_rock_shop_unlocked", .default_value = false, .group = ToggleGroup::kGame},
@@ -139,6 +139,8 @@ inline constexpr std::array<Toggle, 14> kToggles{{
     // RB4.exe's (input/instrument_report.cpp).
     {.cvar = "rb4_swap_cymbals", .default_value = false, .group = ToggleGroup::kGame},
     {.cvar = "rb4_skip_intro", .default_value = false, .group = ToggleGroup::kGame},
+    // RB4.exe's (activity_box.cpp), also in the main menu's RB4PC Settings.
+    {.cvar = "rb4_hide_activity", .default_value = false, .group = ToggleGroup::kGame},
     // RB4.exe's (stage_kit.cpp): a song's lights for lights in the room.
     {.cvar = "rb4_stage_kit_broadcast", .default_value = false, .group = ToggleGroup::kStageKit},
     {.cvar = "rb4_stage_kit_wled", .default_value = false, .group = ToggleGroup::kStageKit},
