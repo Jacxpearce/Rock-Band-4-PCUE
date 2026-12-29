@@ -29,7 +29,7 @@
 // A game's own icon for the launcher's logo, a PNG (res/launcher.rc, when the game provides one): shown instead of
 // the picture found in the game's files (achievements.cpp, FindGameIcon). Rock Band Blitz's RBBRecomp patch.
 #define IDR_GAME_ICON 230
-// Rock Band 4 PC's logos, in the order of game.h's kLogoValues: the Home page's (App::HomePage), and by these numbers
+// Rock Band 4 PC's logos: the first for the Home page (App::HomePage), and by these numbers
 // RB4.exe's (its visuals.cpp), for the game's title screen and main menu.
 #define IDR_LOGO_COLOR 231
 #define IDR_LOGO_COLOR_OUTLINED 232

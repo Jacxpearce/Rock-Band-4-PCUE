@@ -193,9 +193,9 @@ inline constexpr std::array<const char*, 2> kHdrValues{"off", "on"};
 inline constexpr std::array<const char*, 4> kReflexValues{"auto", "off", "on", "boost"};
 inline constexpr std::array<const char*, 5> kHdrWhiteValues{"100", "150", "200", "250", "300"};
 inline constexpr std::array<const char*, 6> kHdrPeakValues{"400", "600", "800", "1000", "1500", "2000"};
-// Settings > General > Launcher logo: the Home page's (recomp_launcher/resources.h's IDR_LOGO_COLOR and those after it).
-inline constexpr std::array<const char*, 5> kLogoValues{"color", "color_outlined", "black_outlined",
-                                                       "black_white_text", "black"};
+// Settings > General > Launcher logo: the Home page's (App::HomePage): Rock Band 4 PC's (recomp_launcher/resources.h's
+// IDR_LOGO_COLOR), or the game's own two from the player's files (character_mods.h's GameLogo).
+inline constexpr std::array<const char*, 3> kLogoValues{"pc", "rb4", "rivals"};
 // Settings > General > Guitar timing (RB4.exe's guitar_timing.cpp): how guitar and bass notes are judged, the game's
 // way or Clone Hero's.
 inline constexpr std::array<const char*, 2> kGuitarTimingValues{"game", "casual"};
@@ -239,7 +239,7 @@ inline constexpr std::array<Choice, 37> kChoices{{
     {.cvar = "rb4_hdr_white", .values = kHdrWhiteValues, .default_value = "200", .group = ToggleGroup::kQuality, .shown_row = "rb4_hdr", .shown_values = "on"},
     {.cvar = "rb4_hdr_peak", .values = kHdrPeakValues, .default_value = "1000", .group = ToggleGroup::kQuality, .shown_row = "rb4_hdr", .shown_values = "on"},
     {.cvar = "rb4_game_glyphs", .values = kGameGlyphValues, .default_value = "colors", .group = ToggleGroup::kLauncher, .quoted = true},
-    {.cvar = "rb4_launcher_logo", .values = kLogoValues, .default_value = "color", .group = ToggleGroup::kLauncher, .quoted = true},
+    {.cvar = "rb4_home_logo", .values = kLogoValues, .default_value = "pc", .group = ToggleGroup::kLauncher, .quoted = true},
     {.cvar = "rb4_guitar_timing", .values = kGuitarTimingValues, .default_value = "game", .group = ToggleGroup::kGame, .quoted = true},
     {.cvar = "rb4_guitar_effects", .values = kGuitarEffectsValues, .default_value = "switch", .group = ToggleGroup::kGame, .quoted = true},
     {.cvar = "rb4_menu_music", .values = kMenuMusicValues, .default_value = "game", .group = ToggleGroup::kGame, .quoted = true},

@@ -154,8 +154,8 @@ const GameTexts& GameTextsFor(uint32_t) {
           "Colors: the game shows green, red, yellow, blue and orange without letters, the launcher your controller's "
           "buttons. Automatic: both show the buttons of the controller you used last. The others always show that "
           "controller's buttons. In the game it applies the next time it starts.",
-          "The logo on the launcher's Home page. The one on the game's main menu is chosen in the game: the Start menu's "
-          "RB4PC Settings, Visuals, Menu Logo.",
+          "The logo on the launcher's Home page. The one on the game's title screen and main menu is chosen in the game: "
+          "the Start menu's RB4PC Settings, Visuals, Logo.",
           "Rock Band 4: the game's own. Casual: close to Clone Hero, and easier. Fast notes keep a window of 140 ms (the "
           "game shrinks it to the gap between two notes), a HOPO's fret can be pressed any time after the note before it "
           "(infinite front end), a wrong fret does not spoil the next HOPO, and a strum waits a little longer for its "
@@ -199,7 +199,7 @@ const GameTexts& GameTextsFor(uint32_t) {
                          {},
                          {},
                          {"Colors", "Automatic", "Xbox", "PlayStation", "Steam Deck", "Nintendo Switch"},
-                         {"Color", "Color outlined", "Black outlined", "Black, white text", "Black"},
+                         {"Rock Band 4 PC", "Rock Band 4", "Rivals"},
                          {"Rock Band 4", "Casual"},
                          {"The guitar's own", "No effect", "Wah-wah", "Echo", "Vibe", "Chorus"},
                          {"Game's own", "Original", "Rivals", "Shuffle all"}}},

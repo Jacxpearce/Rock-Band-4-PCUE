@@ -536,6 +536,7 @@ void App::ReleaseTextures() {
   if (home_logo_ != ImTextureID_Invalid) ui::gfx::DestroyTexture(home_logo_);
   home_logo_ = ImTextureID_Invalid;
   home_logo_shown_ = -1;
+  home_logo_waiting_ = false;
   module_->ReleaseTextures();
   for (ProfileGame& game : profile_games_) {
     ui::gfx::DestroyTexture(game.picture);

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <functional>
 #include <iterator>
 #include <optional>
@@ -11,7 +12,9 @@
 #include <vector>
 
 #include "app.h"
+#include "character_mods.h"
 #include "game.h"
+#include "install.h"
 #include "launcher_log.h"
 #include "pages.h"
 #include "picture.h"
@@ -123,19 +126,29 @@ void App::HomePage(ImVec2 size) {
   Background(size, 0.0f);
   PrepareBlurredBackdrop(window);  // what the next screen is over
 
-  // The logo chosen in Settings (rb4_launcher_logo), or, should it not be read, the name, from the top: the series in
+  // The logo chosen in Settings (rb4_home_logo), or, should it not be read, the name, from the top: the series in
   // the accent, the title on two lines at most.
   float y = window.Min.y + Px(232.0f);
   int chosen = 0;
   for (size_t i = 0; i < game::kChoices.size(); ++i) {
-    if (std::string_view(game::kChoices[i].cvar) == "rb4_launcher_logo") chosen = o.choices[i];
+    if (std::string_view(game::kChoices[i].cvar) == "rb4_home_logo") chosen = o.choices[i];
   }
-  if (chosen != home_logo_shown_) {
+  // (Without the game's files: again once they are there.)
+  bool game_there = false;
+  if (chosen != 0 && (chosen != home_logo_shown_ || home_logo_waiting_)) {
+    std::error_code ec;
+    game_there = std::filesystem::exists(GameDataRoot(exe_dir_) / "main_ps4.hdr", ec);
+  }
+  if (chosen != home_logo_shown_ || (home_logo_waiting_ && game_there)) {
     home_logo_shown_ = chosen;
+    home_logo_waiting_ = chosen != 0 && !game_there;
     if (home_logo_ != ImTextureID_Invalid) gfx::DestroyTexture(home_logo_);
     home_logo_ = ImTextureID_Invalid;
-    const std::string_view file = Resource(IDR_LOGO_COLOR + chosen);
-    if (const std::optional<Rgba> logo = DecodePicture(std::vector<uint8_t>(file.begin(), file.end()))) {
+    // game.h's kLogoValues: Rock Band 4 PC's, the game's own, the Rivals expansion's.
+    const std::string_view file = Resource(IDR_LOGO_COLOR);
+    if (const std::optional<Rgba> logo = chosen == 0 ? DecodePicture(std::vector<uint8_t>(file.begin(), file.end()))
+                                         : game_there ? characters::GameLogo(exe_dir_, chosen == 2)
+                                                      : std::nullopt) {
       home_logo_ = gfx::CreateTexture(logo->pixels.data(), logo->width, logo->height);
       home_logo_aspect_ = float(logo->height) / float(logo->width);
     }

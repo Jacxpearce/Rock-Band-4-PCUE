@@ -3205,6 +3205,82 @@ bool AssignCostumes(const fs::path& exe_dir, Library& library, std::string* erro
   return AssignCostumesIn(GameDataRoot(exe_dir), library, error);
 }
 
+namespace {
+
+// A 4x4 block of BC3 into `out`, whose rows are `stride` bytes.
+void DecodeBc3(const uint8_t* block, uint8_t* out, size_t stride) {
+  uint8_t alpha[8] = {block[0], block[1]};
+  for (int i = 1; i < 7; ++i) {
+    alpha[i + 1] = alpha[0] > alpha[1] ? uint8_t(((7 - i) * alpha[0] + i * alpha[1]) / 7)
+                   : i < 5             ? uint8_t(((5 - i) * alpha[0] + i * alpha[1]) / 5)
+                                       : uint8_t(i == 5 ? 0 : 255);
+  }
+  uint64_t places = 0;
+  for (int i = 0; i < 6; ++i) places |= uint64_t(block[2 + i]) << (8 * i);
+  uint8_t color[4][3];
+  for (int i = 0; i < 2; ++i) {
+    const uint32_t c = block[8 + 2 * i] | uint32_t(block[9 + 2 * i]) << 8;
+    const uint32_t r = c >> 11, g = (c >> 5) & 63, b = c & 31;
+    color[i][0] = uint8_t(r << 3 | r >> 2), color[i][1] = uint8_t(g << 2 | g >> 4), color[i][2] = uint8_t(b << 3 | b >> 2);
+  }
+  for (int c = 0; c < 3; ++c) {
+    color[2][c] = uint8_t((2 * color[0][c] + color[1][c]) / 3);
+    color[3][c] = uint8_t((color[0][c] + 2 * color[1][c]) / 3);
+  }
+  for (size_t i = 0; i < 16; ++i) {
+    uint8_t* pixel = out + i / 4 * stride + i % 4 * 4;
+    std::memcpy(pixel, color[(block[12 + i / 4] >> (2 * (i % 4))) & 3], 3);
+    pixel[3] = alpha[(places >> (3 * i)) & 7];
+  }
+}
+
+}  // namespace
+
+std::optional<Rgba> GameLogo(const fs::path& exe_dir, bool rivals) {
+  try {
+    // A picture of the menus: its sizes at +0x84 (how many, then 20 bytes each), then each size's bytes after their
+    // number: four a pixel, or BC3.
+    const Bytes d = ReadGameIndex(GameDataRoot(exe_dir))
+                        .Load(rivals ? "ui/textures/rivals_logo_ui.png_ps4" : "ui/textures/rb4_logo_red_ui.png_ps4");
+    const auto number = [&](size_t at) -> uint32_t {
+      if (at + 4 > d.size()) Fail("the logo's file is cut short");
+      return d[at] | uint32_t(d[at + 1]) << 8 | uint32_t(d[at + 2]) << 16 | uint32_t(d[at + 3]) << 24;
+    };
+    const uint32_t sizes = number(0x84), w = number(0x88), h = number(0x8C);
+    if (sizes == 0 || sizes > 16 || w == 0 || h == 0 || w > 4096 || h > 4096 || w % 4 || h % 4)
+      Fail("the logo's file is of a kind unknown here");
+    const size_t start = 0x88 + 20 * size_t(sizes) + 8, bytes = number(start - 4), stride = size_t(w) * 4;
+    if (start + bytes > d.size() || (bytes != stride * h && bytes != size_t(w) * h))
+      Fail("the logo's file is of a kind unknown here");
+    Bytes all(stride * h);
+    if (bytes == all.size()) {
+      std::copy_n(d.begin() + std::ptrdiff_t(start), bytes, all.begin());
+    } else {
+      const uint8_t* from = d.data() + start;
+      for (uint32_t y = 0; y < h; y += 4)
+        for (uint32_t x = 0; x < w; x += 4, from += 16) DecodeBc3(from, &all[y * stride + x * 4], stride);
+    }
+    uint32_t x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (uint32_t y = 0; y < h; ++y) {
+      for (uint32_t x = 0; x < w; ++x) {
+        if (all[y * stride + x * 4 + 3] <= 40) continue;  // (its glow is fainter)
+        x0 = std::min(x0, x), x1 = std::max(x1, x + 1), y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
+      }
+    }
+    if (x0 >= x1) Fail("the logo's file is empty");
+    Rgba logo;
+    logo.width = int(x1 - x0), logo.height = int(y1 - y0);
+    for (uint32_t y = y0; y < y1; ++y) {
+      const auto row = all.begin() + std::ptrdiff_t(y * stride + x0 * 4);
+      logo.pixels.insert(logo.pixels.end(), row, row + std::ptrdiff_t(x1 - x0) * 4);
+    }
+    return logo;
+  } catch (const std::exception& e) {
+    Log("the game's logo could not be read: %s", e.what());
+    return std::nullopt;
+  }
+}
+
 Build::~Build() {
   if (thread_.joinable()) thread_.join();
 }

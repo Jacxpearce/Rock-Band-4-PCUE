@@ -651,6 +651,7 @@ class App {
   ImTextureID game_icon_ = ImTextureID_Invalid;
   ImTextureID home_logo_ = ImTextureID_Invalid;  // the Home page's, in the place of the name
   int home_logo_shown_ = -1;                     // which one (game.h's kLogoValues); -1 none read yet
+  bool home_logo_waiting_ = false;               // for the game's files, which it is read from
   float home_logo_aspect_ = 0.0f;                // its height by its width
   std::vector<uint8_t> game_icon_png_;  // for the profiles' store
   bool game_icon_asked_ = false;
