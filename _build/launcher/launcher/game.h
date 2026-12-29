@@ -202,8 +202,8 @@ inline constexpr std::array<const char*, 2> kGuitarTimingValues{"game", "casual"
 // Settings > General > Guitar effects switch (RB4.exe's launcher_mode.cpp): the switch of a Rock Band guitar, or one
 // position for every guitar.
 inline constexpr std::array<const char*, 6> kGuitarEffectsValues{"switch", "none", "wah", "echo", "vibe", "chorus"};
-// Settings > General > Menu music (RB4.exe's menu_music.h).
-inline constexpr std::array<const char*, 4> kMenuMusicValues{"game", "original", "rivals", "all"};
+// Settings > General > Menu music (RB4.exe's menu_music.h, and library_music.cpp for "library").
+inline constexpr std::array<const char*, 5> kMenuMusicValues{"game", "original", "rivals", "all", "library"};
 inline constexpr std::array<Choice, 37> kChoices{{
     {.cvar = "rb4_player1_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player2_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},

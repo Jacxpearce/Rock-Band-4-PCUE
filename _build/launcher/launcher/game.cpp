@@ -165,7 +165,9 @@ const GameTexts& GameTextsFor(uint32_t) {
           "the Guitar Hero X-plorer. Tilting for Overdrive still works. It applies the next time the game starts.",
           "Original: 11 songs from the game's launch. Rivals: 21 songs by the bands that came with the Rivals expansion. "
           "Shuffle all: both. With these, the songs come in a random order. Game's own: the game's own order. The title "
-          "screen keeps its music. It applies the next time the game starts."},
+          "screen keeps its music.\nYour library: random songs of your own, on the title screen too, each from where its preview "
+          "starts. Songs you rated 1 star are left out. Volume Controls > Background Music in the game sets how loud they "
+          "are.\nIt applies the next time the game starts."},
       .choice_values = {{{"Vocals", "Guitar", "Drums"},
                          {"Vocals", "Guitar", "Drums"},
                          {"Vocals", "Guitar", "Drums"},
@@ -202,7 +204,7 @@ const GameTexts& GameTextsFor(uint32_t) {
                          {"Color", "Color outlined", "Black outlined", "Black, white text", "Black"},
                          {"Rock Band 4", "Casual"},
                          {"The guitar's own", "No effect", "Wah-wah", "Echo", "Vibe", "Chorus"},
-                         {"Game's own", "Original", "Rivals", "Shuffle all"}}},
+                         {"Game's own", "Original", "Rivals", "Shuffle all", "Your library"}}},
       .extracting_title = "Installing the game",
       .extracting_text =
           "RB4.exe installs the game, its update and its add-ons from your packages. This takes 10 to 30 "
