@@ -85,6 +85,8 @@ Up to **four players**, each with their own controller and instrument. Set them 
 
 - **MIDI kits:** turn yours on under Controls → MIDI drums. Most need no setup, and any pad can be assigned by hitting it.
 - Pads can also be menu buttons, and cymbals can have buttons or keys of their own.
+- **Xbox 360, PS3 and Wii Rock Band kits:** each pad, cymbal and pedal can play another lane. Under Controls, choose the
+  lane, then hit the pad.
 - In the menus, hit the green pad again and again (a roll) where the game wants green held, as to ready up online.
 - Each pad can have its own lightest hit, and hits that one pad sets off on another can be ignored.
 - **Expert+:** converted Clone Hero songs with notes for a second kick pedal get an Expert+ row under Expert.
