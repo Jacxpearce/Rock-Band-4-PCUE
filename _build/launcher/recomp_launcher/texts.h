@@ -983,7 +983,7 @@ struct Texts {
   // The DLC tab of a PlayStation 4 game: add-on packages (.pkg) installed into the game's addcont folder.
   const char* dlc_pkg_install;        // the button
   const char* dlc_pkg_reading;        // while the packages are read
-  const char* dlc_pkg_installing;     // %d of %d, the add-on's name, its percent
+  const char* dlc_pkg_installing;     // %d of %d, its percent, the add-on's name (cut where there is no room)
   const char* dlc_pkg_installed;      // %d add-ons installed
   const char* dlc_pkg_failed;         // followed by an add-on's name
   const char* dlc_pkg_none;           // none of the packages is one of this game's add-ons
@@ -1031,6 +1031,12 @@ struct Texts {
   const char* clone_hero_no_folders = "No folders in your Clone Hero folder yet.";
   const char* clone_hero_stopped = " Stopped: %d left.";  // after clone_hero_ready
   const char* clone_hero_continue = "Continue";
+  const char* clone_hero_keep_title = "Keep your other Clone Hero songs?";
+  const char* clone_hero_keep_text =
+      "Songs in the game that are not from the folder you chose: %d. Keep them, or remove them from the game? Kept songs "
+      "stay each time the launcher starts.\n\nYour own Clone Hero files are not moved or deleted.";
+  const char* clone_hero_keep = "Keep and change";
+  const char* clone_hero_remove = "Remove and change";
   const char* convert_songs = "Songs to convert";
   const char* convert_songs_one = "1 song";
   const char* convert_songs_count = "%d songs";
@@ -1160,6 +1166,11 @@ struct Texts {
   const char* native_only;
   const char* launcher_glyphs;
   const char* launcher_glyphs_help;
+  const char* launcher_window = "Launcher window";
+  const char* launcher_window_hint = "Full screen, or a window you can move and resize.";
+  const char* launcher_window_help =
+      "Show the launcher in full screen or in a window that you can move and resize. F11 or Alt+Enter switches too. "
+      "The game's own display mode is under Display.";
   const char* framerate_warn;
   const char* online_warn;
   const char* vsync_affects;

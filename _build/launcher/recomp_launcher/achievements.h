@@ -59,6 +59,8 @@ std::optional<Achievements> LoadAchievements(const std::filesystem::path& exe_di
                                              const std::string& home = "1000");
 // A PlayStation 4 game's: a player's saves and trophies, user\home\<home> next to the game.
 std::filesystem::path PlayerHome(const std::filesystem::path& exe_dir, const std::string& home);
+// The game's user folder (its saves and trophies): user\ next to it, or %APPDATA%\RB4Recomp while that is not moved.
+std::filesystem::path PortUserFolder(const std::filesystem::path& exe_dir);
 // Once: an old version's data (%APPDATA%\RB4Recomp) into user\ next to the game, when there is no user\ yet.
 void MoveOldUserFolder(const std::filesystem::path& exe_dir);
 // The same from a list's folder (<TITLEID>.info.toml and its icons) and an unlocks file: another game's, as the

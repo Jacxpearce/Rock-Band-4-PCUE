@@ -45,7 +45,20 @@ std::string FolderName(const saves::Backup& backup) {
 }  // namespace
 
 saves::Location App::SavesLocation() const {
-  return saves::Locate(GameUserDataFolder(exe_dir_), game::kTitleId);
+  saves::Location location = saves::Locate(GameUserDataFolder(exe_dir_), game::kTitleId);
+#ifdef GAME_PS4_TITLE_ID
+  // Every user's saves, whichever profile is current. The game keeps them next to itself, or in %APPDATA%\RB4Recomp
+  // where it cannot write there.
+  location.root = exe_dir_;
+  location.profile = false;
+  location.backups = GameUserDataFolder(exe_dir_) / L"save_backups" / GAME_PS4_TITLE_ID;
+  std::error_code ec;
+  if (const wchar_t* roaming = _wgetenv(L"APPDATA"); roaming && !std::filesystem::exists(exe_dir_ / L"user" / L"home", ec)) {
+    const std::filesystem::path old = std::filesystem::path(roaming) / L"RB4Recomp";
+    if (std::filesystem::exists(old / L"home", ec)) location.root = old;
+  }
+#endif
+  return location;
 }
 
 void App::LoadBackups() {
@@ -60,6 +73,9 @@ void App::SavesMessage(std::string text, bool error) {
 }
 
 void App::BackupSavesBeforePlay() {
+#ifdef GAME_PS4_TITLE_ID
+  expert_plus_charts_.Stop();  // the game has the disk to itself; the rest at the launcher's next start
+#endif
   // Under RecompLauncher with the game's file it backs the saves up itself, after each session (gxnova_mode.h).
   if (!settings_.o.save_backups || !ModuleOn(gxnova::Module::kSaveBackups)) return;
   const saves::Location location = SavesLocation();

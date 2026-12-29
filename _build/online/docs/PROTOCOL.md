@@ -89,15 +89,33 @@ Settings and their values, from the game's own name tables:
 | `session_privacy` | Public, FriendsOnly, CrewOnly, FriendsAndCrew, InviteOnly |
 | `setlist_type` | XPerPlayer, LeaderPicksAll, VocalistPicksAll, FreeForAll, PlayAShow |
 | `setlist_order` | RoundRobin, InOrder, Shuffle |
-| `setlist_length` | Short, Long, Epic |
+| `setlist_length` | Short, Long, Epic. Here: one, two or three songs for each player |
 | `gameplay_mods` | NoFail, BrutalMode, SuperMode |
 | `objective`, `song_picks` | Numbers, not traced. The menu has a row for every setting here, also the first of `gameplay_mods`, and shows it without a text if `get_settings_info` does not name it |
 | `min_skill`, `min_shared_dlc` | A `value` from `get_settings_info`. When the player picks a listed session, the game looks both up there (40d734b0, 40d323b0) and **does nothing, silently, if one is missing**. Then it compares the value's `threshold` with the player's skill and `current_shared_dlc` (40d3cf80), and joins the PSN session (`POST /v1/sessions/<id>/members?index=`), then `join_by_session`. From the list, unlike quick join, it first checks that the player is online and has PS Plus (40370e30, 40375870): two `sceNpPollAsync` lines in the emulator's log mean that the join began |
 
+### XP and levels
+
+The game shows a player's XP and level and counts neither: they come from two answers. (How much a song gives and what a
+level takes are this server's own: api.mjs.)
+
+- `wars/player/profile/mine` (after the sign-in; `instrument`): `{profile: {xp, player_level (or level),
+  player_level_min, player_level_max, max_level, clan_id?, invites_received, has_unseen_invites}}` (40b246c0,
+  40b25fa0). `xp` is all of it; `player_level_min` and `_max` are the totals at which the level begins and ends.
+- `leaderboards/scores/submit` (after a song): `scores` is a list of `{platform_uid, instrument, song_id,
+  score_no_cheat, score, wars_score, stars, difficulty, percentage, checksum, scoretype_checksum,
+  leaderboard_version, most_recent_cl, game_mode, actual_game_mode, full_combo, cheated, cheat_reason, stats}`
+  (names only; the types were not looked at). The answer (40cba829): `{score_results: [...]}`, of which the game takes the
+  entry with its player's `platform_uid`, a `clan` that is an object, `success` true, and an `instrument` other than 6:
+  `player_level`, `player_level_min`, `player_level_max`, `max_level`, `earned_xp` (added to the XP it has), `base_xp`,
+  `fc_bonus_xp`, `first_time_play_bonus_xp`, `clan_event_xp`, `num_clan_event_song_plays`, `missions_completed` (a number
+  or a list of texts), `multipliers` (`{type, multiplier}`), `xp_breakdown` (`{text, value, popup_text}`, all
+  three texts or the line is left out), `xp_total` (`{text, value}`), `skill`, and the leaderboards, which can be left out.
+
 ### Endpoints seen, replies not traced
 
 - `somp/`: check_name_for_profanity, player_kicked, session_ended
-- `leaderboards/`: scores/submit, scores/campaign/submit, player/update, player/update_songs,
+- `leaderboards/`: scores/campaign/submit, player/update, player/update_songs,
   song/player, song/friends, rb4/player, rb4/friends, player, friends, rb4/campaign,
   rb4/campaign/friends, player/featured_icon/get, player/featured_icon/set
 - `wars/`: clan management and leaderboards, invites, requests, tags, player profiles and badges
@@ -215,6 +233,7 @@ With every flag off, the client reports a failed join.
 | `ChangeSessionOptions`, and response | GUID, session options; GUID, bool ok |
 | `ClientToServerSetSessionStatus` | c32: 3 when every member is ready and there is more than one, 2 for more than one member, else 0 or 1 (40d2f670) |
 | `OvershellStateUpdate` | c64 slot on that player's screen, then the profile block below |
+| `TrackTextureUpdate` | GUID, text, c64: the skin of the player's track and its color. Sent on readying up and when it changes. The other games read them from the band state (player +0x1f0, +0x1f8; 40d324c0), and show them unless "show other players' track textures" is off (+0x8960 of the session, on at first) |
 | `ContinueToLibrary`, and response | See "Choosing songs" |
 | `DropOutToGreenRoom` | GUID. No response: that game has gone to the green room by itself. The others are told, as after `Unready` |
 
@@ -283,7 +302,7 @@ state has both:
 
 What our server decides, where the game leaves it open:
 
-- Each player picks one song, whatever setlist type the session has. There must be two ready players.
+- Each player picks one song, two or three, by the session's setlist length, whatever its type. There must be two ready players.
 - A song that any ready player lacks is refused, and so is one in the setlist already. The setlist is then sent
   again, unchanged. A song that a game cannot load leaves the setlist for everyone and cannot be picked again.
 - Nobody plays the part of another. The server does not know whether a song has pro drums or harmonies,
@@ -291,6 +310,43 @@ What our server decides, where the game leaves it open:
 - When fewer than two ready players are left, the band goes back to the green room. Anyone who comes while the
   band chooses waits there.
 - After the last difficulty, the song loads.
+
+### Play a Show
+
+The game knows shows only without a session. This one is ours (`somp/src/show.cpp` and the game's
+`rb4native/host/online_show.cpp`), made of what the game does in a session. The leader chooses its length in the
+Start menu (More Options, Online Show) and goes on from the green room as always.
+
+1. The band goes to the library. The server asks each game about 24 songs that all have and the show has not had.
+2. It offers four of those that have notes for everybody's instrument. Each game shows them over the library. A player
+   votes with a color and can change it. The vote lasts 20 seconds, or until 1.2 seconds after the last one has voted.
+3. The song with the most votes, or one of those, is shown as the winner for 3.5 seconds, or 8 when the band voted for
+   different ones, and is then a setlist of one. Nobody has to confirm it. When every game has
+   loaded it, the band picks instruments and difficulties and plays.
+4. After it the leader's "next" or "library" leads to the next vote, and after the last song to the green room.
+
+Every member of the band has to have a game that says `RB4PC_Show`. Without that the band picks songs as usual.
+
+| Client to server | Fields |
+|---|---|
+| `RB4PC_Show` | c32 songs, 0 for no show. Every 5 seconds and on a change; the leader's counts |
+| `RB4PC_ShowSongs` | c32 vote, c32 how many, for each song asked about: c32 a bit for each part (numbered as above), c32 length of its short name, its characters as c32 |
+| `RB4PC_ShowVote` | c32 vote, c32 option |
+| `RB4PC_ShowMore` | c32 1: this game knows the option "More". With `RB4PC_Show` |
+
+| Server to client, numbers of 32 bits only | |
+|---|---|
+| `RB4PC_ShowAsk` | Vote, how many, the songs' IDs |
+| `RB4PC_ShowVoting` | Vote, which song of the show, of how many, milliseconds left, the option that won (-1: none yet), how many options, for each its ID and votes. An ID of 0, always the last, is "More" (the orange button): when it wins, other songs are offered. Only when every game has said `RB4PC_ShowMore` |
+| `RB4PC_ShowVoters` | Vote, then for each player who has voted: their place in the band (0 guitar, 1 drums, 2 vocals, 3 bass) and the option. After every `RB4PC_ShowVoting`, for the games' own vote screen; a game that does not know it passes over it |
+| `RB4PC_ShowOver` | Songs played, of how many, the band's score |
+
+Tested with this server and simulated players, 2026-12-27. Not yet in two real games.
+
+Two Guitars (the Start menu's switch: the bass has the guitar's notes) must be the same in every game of a band, as what a
+player hit is told by the note's number. Each game says its own switch with `RB4PC_TwoGuitars` (1 on, 0 off; every 5
+seconds, as `RB4PC_Show`), and the server answers the band with `RB4PC_BandTwoGuitars`: 1 when anyone has it on and every
+game has said it. It does not change while a song is played.
 
 ### Playing a song
 
@@ -420,6 +476,9 @@ receiver's own time, +0x198 the number of the song.
 
 The profile block (player +0x50 to +0x157) is what `OvershellStateUpdate` carries: character, name plate
 and the like. Three of its texts (+0x138, +0x140, +0x148) name a preset character (40aaee50).
+
+Player +0x1e5: the menu of a failed song ignores every choice but leaving, sound aside, from a player without it
+(40b50bd1). Our server sets it for the leader, whose restart and next song are the only ones it accepts.
 
 ### Messages from client to server
 

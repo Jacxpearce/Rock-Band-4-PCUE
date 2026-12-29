@@ -25,7 +25,8 @@ std::string Utf8(const fs::path& path) {
 fs::path PathOfUtf8(const std::string& text) { return fs::path(std::u8string(text.begin(), text.end())); }
 
 // What a song is now: a .sng's size and time; a folder's files' count, sizes and newest time (its chart, ini, audio),
-// and what ForgeTool makes of it (kMade): a song made by an older ForgeTool is made again once.
+// and kMade. Songs made before kMade have no sound in the game: only those are made again. Leave it as it is for a better
+// converter: the players' whole libraries would be made again.
 constexpr const char* kMade = "enc1";  // audio encoded (stem moggs no longer play), with band animation
 std::string Stamp(const ConvertSource& source) {
   std::error_code ec;
@@ -51,6 +52,14 @@ std::string Stamp(const ConvertSource& source) {
   std::snprintf(text, sizeof(text), "%llu:%llu:%lld:%s", (unsigned long long)count, (unsigned long long)bytes,
                 (long long)newest, kMade);
   return text;
+}
+
+// What of a stamp says that a song is another one: its files' count and sizes. Not their time: a copied or synchronized
+// library has other times and the same songs.
+std::string Content(const std::string& stamp) {
+  const size_t made = stamp.rfind(':');
+  const size_t sizes = made == std::string::npos ? made : stamp.find(':', stamp.find(':') + 1);
+  return made != std::string::npos && stamp.substr(made + 1) == kMade ? stamp.substr(0, sizes) : "old " + stamp;
 }
 
 // The index (clone_hero\index.txt): "stamp<TAB>add-on folder<TAB>source code<TAB>song path" a line; the folder empty
@@ -116,6 +125,35 @@ void RemoveSong(const fs::path& exe_dir, const std::string& song, const std::str
   }
   if (stems) fs::remove_all(CloneHeroData(exe_dir) / "stems" / CloneHeroKey(PathOfUtf8(song)), ec);
   Log("clone hero: %s removed (add-on %s)", song.c_str(), folder.empty() ? "none" : folder.c_str());
+}
+
+// Whether a song's path is in the folder.
+bool IsIn(const fs::path& song, const fs::path& folder) {
+  const fs::path relative = song.lexically_relative(folder);
+  return !relative.empty() && *relative.begin() != "..";
+}
+
+// A song's name with its stamp: a library moved or copied elsewhere has the same songs, not made again.
+std::string Identity(const std::string& stamp, const fs::path& song) { return Content(stamp) + '\t' + Utf8(song.filename()); }
+
+// The same in the add-on itself (clone_hero.txt: its stamp, its source's code, its song's file or folder name), for a
+// launcher without the index: a new folder of the launcher's with the add-ons of the one before.
+void WriteMark(const fs::path& addon, const Entry& entry, const fs::path& song) {
+  const std::string text = entry.stamp + '\t' + entry.origin + '\t' + Utf8(song.filename()) + '\n';
+  const fs::path file = addon / "clone_hero.txt";
+  std::string now;
+  std::getline(std::ifstream(file, std::ios::binary), now);
+  if (now + '\n' != text) std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
+}
+// Its identity, empty without a mark.
+std::string ReadMark(const fs::path& addon, Entry& entry) {
+  std::string line;
+  std::getline(std::ifstream(addon / "clone_hero.txt", std::ios::binary), line);
+  const size_t first = line.find('\t');
+  const size_t second = first == std::string::npos ? first : line.find('\t', first + 1);
+  if (second == std::string::npos) return {};
+  entry = {line.substr(0, first), Utf8(addon.filename()), line.substr(first + 1, second - first - 1)};
+  return Content(entry.stamp) + '\t' + line.substr(second + 1);
 }
 
 }  // namespace
@@ -186,7 +224,14 @@ std::string CloneHeroKey(const fs::path& song) {
   return text;
 }
 
-CloneHeroScan ScanCloneHero(const fs::path& exe_dir) {
+int CloneHeroSongsOutside(const fs::path& exe_dir, const fs::path& folder) {
+  const Index index = LoadIndex(exe_dir);
+  return int(std::count_if(index.begin(), index.end(), [&](const auto& song) {
+    return !song.second.folder.empty() && !IsIn(PathOfUtf8(song.first), folder);
+  }));
+}
+
+CloneHeroScan ScanCloneHero(const fs::path& exe_dir, bool remove_others) {
   CloneHeroScan scan;
   const fs::path folder = CloneHeroFolder(exe_dir);
   std::error_code ec;
@@ -199,6 +244,37 @@ CloneHeroScan ScanCloneHero(const fs::path& exe_dir) {
   Index index = LoadIndex(exe_dir);
   const std::map<std::string, std::string> sources = CloneHeroSources(exe_dir);
   std::set<std::string> seen;
+  std::map<std::string, std::string> others;  // the songs of folders chosen before, by their identity
+  for (const auto& [song, entry] : index) {
+    const fs::path path = PathOfUtf8(song);
+    if (!entry.folder.empty() && !IsIn(path, folder)) others.emplace(Identity(entry.stamp, path), song);
+  }
+  // Where each add-on made is, for the names of the charters: songs made before had none.
+  std::map<std::string, fs::path> made;
+  for (const fs::path& top : {DlcFolder(exe_dir), DisabledDlcFolder(exe_dir)}) {
+    for (fs::directory_iterator group(top, ec), end; !ec && group != end; group.increment(ec)) {
+      std::error_code inner;
+      if (fs::exists(group->path() / "sce_sys" / "param.sfo", inner)) {
+        made.emplace(Utf8(group->path().filename()), group->path());
+        continue;
+      }
+      for (fs::directory_iterator song(group->path(), inner), last; !inner && song != last; song.increment(inner)) {
+        made.emplace(Utf8(song->path().filename()), song->path());
+      }
+    }
+    ec.clear();
+  }
+  // The add-ons that the index does not know.
+  std::map<std::string, Entry> marked;
+  {
+    std::set<std::string> known;
+    for (const auto& [song, entry] : index) known.insert(entry.folder);
+    for (const auto& [name, addon] : made) {
+      Entry entry;
+      if (known.count(name)) continue;
+      if (const std::string identity = ReadMark(addon, entry); !identity.empty()) marked.emplace(identity, entry);
+    }
+  }
   for (ConvertSource& source : FindConvertSources(folder)) {
     if (source.con) continue;  // Rock Band 3 packages: the Convert column's
     const std::string key = Utf8(source.path);
@@ -208,17 +284,30 @@ CloneHeroScan ScanCloneHero(const fs::path& exe_dir) {
     const auto top = relative.empty() || relative.begin() == relative.end() ? sources.end()
                                                                               : sources.find(Utf8(*relative.begin()));
     source.origin = CloneHeroSourceOf(top == sources.end() ? std::string() : top->second).first;
+    const std::string stamp = Stamp(source);
+    if (const auto other = others.find(Identity(stamp, source.path)); other != others.end() && !index.count(key)) {
+      index[key] = index[other->second];
+      index.erase(other->second);
+      others.erase(other);
+    }
+    if (const auto mark = marked.find(Identity(stamp, source.path)); mark != marked.end() && !index.count(key)) {
+      index[key] = mark->second;
+      marked.erase(mark);
+    }
     const auto it = index.find(key);
-    if (it != index.end() && it->second.stamp == Stamp(source)) {
-      // Only its source changed: the made add-on takes it (nothing made again); a song that failed keeps failing.
+    if (it != index.end() && Content(it->second.stamp) == Content(stamp)) {
+      if (const auto addon = made.find(it->second.folder); addon != made.end()) {
+        WriteCharter(addon->second, source.charter);
+        WriteMark(addon->second, it->second, source.path);
+      }
+      // Only its source changed: the made add-on takes it (nothing made again, also when it cannot: tried again at the
+      // next reading); a song that failed keeps failing.
       if (it->second.origin != source.origin &&
           (it->second.folder.empty() || ChangeSongOrigin(exe_dir, it->second.folder, source.origin))) {
         it->second.origin = source.origin;
       }
-      if (it->second.origin == source.origin) {
-        ++scan.known;
-        continue;
-      }
+      ++scan.known;
+      continue;
     }
     scan.to_make.push_back(std::move(source));
   }
@@ -227,19 +316,39 @@ CloneHeroScan ScanCloneHero(const fs::path& exe_dir) {
       ++it;
       continue;
     }
-    RemoveSong(exe_dir, it->first, it->second.folder);
-    ++scan.removed;
+    const bool other = !IsIn(PathOfUtf8(it->first), folder);
+    if (other && !remove_others && !it->second.folder.empty()) {
+      ++scan.kept;
+      ++it;
+      continue;
+    }
+    if (!other || !it->second.folder.empty()) {
+      RemoveSong(exe_dir, it->first, it->second.folder);
+      ++scan.removed;
+    }
     it = index.erase(it);
   }
   SaveIndex(exe_dir, index);
-  Log("clone hero: %s: %d to make, %d made before, %d removed", Utf8(folder).c_str(), int(scan.to_make.size()),
-      scan.known, scan.removed);
+  Log("clone hero: %s: %d to make, %d made before, %d removed, %d kept from other folders", Utf8(folder).c_str(),
+      int(scan.to_make.size()), scan.known, scan.removed, scan.kept);
   return scan;
 }
 
-void SaveCloneHeroIndex(const fs::path& exe_dir, const Conversion::Progress& made) {
+std::vector<std::pair<std::string, std::string>> CloneHeroMadeSongs(const fs::path& exe_dir) {
+  std::vector<std::pair<std::string, std::string>> made;
+  for (const auto& [song, entry] : LoadIndex(exe_dir)) {
+    if (!entry.folder.empty()) made.emplace_back(entry.folder, song);
+  }
+  return made;
+}
+
+void SaveCloneHeroIndex(const fs::path& exe_dir, const Conversion::Progress& made, std::set<size_t>& saved) {
   Index index = LoadIndex(exe_dir);
-  for (const Conversion::Song& song : made.songs) {
+  const size_t before = saved.size();
+  for (size_t i = 0; i < made.songs.size(); ++i) {
+    const Conversion::Song& song = made.songs[i];
+    const bool ended = song.state == Conversion::SongState::kDone || song.state == Conversion::SongState::kFailed;
+    if (!ended || !saved.insert(i).second) continue;
     const std::string key = Utf8(song.source.path);
     if (song.state == Conversion::SongState::kDone) {
       // A song made again under another add-on name: its earlier add-on goes.
@@ -247,12 +356,14 @@ void SaveCloneHeroIndex(const fs::path& exe_dir, const Conversion::Progress& mad
       if (it != index.end() && !it->second.folder.empty() && it->second.folder != song.output) {
         RemoveSong(exe_dir, key, it->second.folder, false);
       }
+      // The same song kept from another folder has the same add-on: this one's now.
+      std::erase_if(index, [&](const auto& other) { return other.second.folder == song.output; });
       index[key] = {Stamp(song.source), song.output, song.source.origin};
     } else if (song.state == Conversion::SongState::kFailed) {
       index[key] = {Stamp(song.source), "", song.source.origin};
     }
   }
-  SaveIndex(exe_dir, index);
+  if (saved.size() != before) SaveIndex(exe_dir, index);
 }
 
 }  // namespace launcher

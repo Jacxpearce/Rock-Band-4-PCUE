@@ -816,7 +816,7 @@ const Texts kEnglish = {
         "|5.1 on a device with surround speakers, stereo on the others.|Always 5.1; a stereo device gets it "
         "mixed into two channels.|Always two channels, for headsets that report virtual 7.1 too.|The same sound "
         "on both sides, for one earphone, one speaker, or hearing on one side.",
-    .framerate_unlimited = "Unlimited",
+    .framerate_unlimited = "Uncapped",
     .framerate_above_240 = "Experimental above 240: V-Sync off, the game's timing still being checked.",
     .framerate_vsync_caps = "With V-Sync on, the monitor's %d Hz. Turn V-Sync off for this rate.",
     .group_packs = "Packs",
@@ -6042,7 +6042,7 @@ Texts ForPs4(Texts t) {
   t.convert_kind_con = "Rock Band 3 package";
   t.dlc_pkg_install = "Install add-on packages\xE2\x80\xA6";
   t.dlc_pkg_reading = "Reading the packages\xE2\x80\xA6";
-  t.dlc_pkg_installing = "Installing %d of %d: %s (%d %%)";
+  t.dlc_pkg_installing = "Installing %d of %d, %d %%: %s";  // the name last: a long one is cut
   t.dlc_pkg_installed = "%d add-ons installed.";
   t.dlc_pkg_failed = "Not installed:";
   t.dlc_pkg_none = "None of those packages is a Rock Band 4 add-on.";

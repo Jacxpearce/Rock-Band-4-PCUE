@@ -101,6 +101,7 @@ inline constexpr int kSongKeys = 11;
 inline constexpr const char* kSongKeyNames[kSongKeys] = {"green", "red",  "yellow",   "blue",       "orange", "open",
                                                          "star",  "whammy", "strum_up", "strum_down", "tilt"};
 inline constexpr int kDrumKeys = 7;
+inline constexpr const char* kCymbalKeyCvars[3] = {"keybind_yellow_cymbal", "keybind_blue_cymbal", "keybind_green_cymbal"};
 inline constexpr const char* kDrumKeyNames[kDrumKeys] = {"red", "yellow", "blue", "orange", "green", "kick", "star"};
 
 enum class Bind : int {
@@ -209,6 +210,9 @@ struct Options {
   // channels (audio_channels: kAudioAuto, kAudioStereo, kAudioMono), the volume (audio_volume, 0-200; the SDK's 117,
   // 0-100 before it) and the silence while the window is in the background (audio_mute_unfocused).
   std::string audio_device;
+  // Settings > Stage Kit (Rock Band 4; stage_kit.h), each as typed, "" the default: who gets the Stage Kit's
+  // commands (rb4_stage_kit_address), and the WLED device, its LEDs and colours (rb4_wled_*).
+  std::string stage_kit_address, wled_address, wled_leds, wled_colors;
   int audio_channels = 0;
   int audio_volume = 100;
   bool audio_mute_unfocused = false;
@@ -264,6 +268,9 @@ struct Options {
   // keybind_drum_*, with keybind_song_only): a guitar's (kSongKeyNames) and a drum kit's (kDrumKeyNames).
   std::array<std::string, kSongKeys> song_keys;
   std::array<std::string, kDrumKeys> drum_keys;
+  // Rock Band 4: keys of the cymbals' own while the keyboard plays drums (keybind_yellow_cymbal..., none by default):
+  // the keyboard's one player's, then players 1 to 4's while they share it (launcher_player<N>_keybind_...).
+  std::array<std::array<std::string, 3>, 5> cymbal_keys;
 
   // The controllers' buttons moved to other Xbox 360 controls: the SDK's gamepad_remap (recomp change 36: one layout
   // per type of controller, as launchers before 3.4 wrote them) and gamepad_device_remap (change 59: one per
@@ -301,9 +308,12 @@ struct Options {
   int midi_player = 0;
   std::string midi_device;
   int midi_min_velocity = 10;
+  std::string midi_pad_velocity;  // the pads with a lightest hit of their own: "Ride=45,Hihat=30"
+  int midi_crosstalk = 0;         // percent: a hit softer than this part of another pad's, 30 ms around it, is left out
   std::string midi_notes;
-  // What a pad does in the menus instead ("36=Cross,49=Up"; a note without one does nothing there).
-  std::string midi_menu_notes;
+  // What a pad does in the menus instead ("36=Cross,49=Up"; a note without one does nothing there). The usual kits'
+  // hi-hat pedal, which plays nothing in a song, is Options (it pauses the song too).
+  std::string midi_menu_notes = "44=Options";
 
   // Singing (game::kHasMicrophones, the Controls tab): the recording device of each of the game's USB microphones
   // (the SDK's usb_microphone_1 and _2, recomp change 55: a device's name, kSystemMicrophone for the system's default,
@@ -321,6 +331,7 @@ struct Options {
   // display language's (Settings > Game).
   uint32_t launcher_language = 0;
   bool check_updates = true;    // launcher_check_updates
+  bool online_play = false;     // launcher_online: the Online tab's switch (online_run.h)
   bool beta_updates = false;    // launcher_beta_updates: pre-releases offered too (the Updates page, launcher 3.22)
   bool save_backups = true;     // launcher_save_backups: the saves backed up at Play when they changed (Settings > Saves)
   int save_backups_kept = 10;   // launcher_save_backups_kept: the automatic backups kept (1-50)
@@ -375,7 +386,10 @@ void ResetModsTools(Options& o);
 void ResetControlsGlyphs(Options& o);  // launcher next: Controls > Glyphs
 void ResetAudio(Options& o);
 void ResetOnline(Options& o);
+void ResetStageKit(Options& o);
 void ResetKeyboard(Options& o);
+// Which of cymbal_keys the keyboard page shows, as binds_instrument.
+int CymbalKeysOf(const Options& o);
 // The keyboard's song keys from the menus' keys of the same controls (the frets on A, B, Y, X and LB's...), and back to
 // the defaults (the default keys' own).
 void SongKeysFromMenus(Options& o);

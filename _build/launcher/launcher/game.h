@@ -18,12 +18,11 @@
 namespace launcher::game {
 
 // Where each of GXNova's modules runs (launcher 4.0, gxnova_mode.h): standalone, or under RecompLauncher.
-// No save backups: they back up an Xbox profile's saves, and Rock Band 4's are the emulator's (user\savedata).
 inline constexpr gxnova::ModuleTable kModules = {{
     gxnova::kDefaultModules[gxnova::Module::kUpdates],
     gxnova::kDefaultModules[gxnova::Module::kDiscInstall],
     gxnova::kDefaultModules[gxnova::Module::kShaderPrep],
-    gxnova::kNowhere,  // kSaveBackups
+    gxnova::kDefaultModules[gxnova::Module::kSaveBackups],
     gxnova::kDefaultModules[gxnova::Module::kGameInputInstall],
     gxnova::kDefaultModules[gxnova::Module::kDataMove],
 }};
@@ -39,9 +38,10 @@ inline constexpr const char* kLauncherExecutable = GAME_LAUNCHER GAME_EXE_SUFFIX
 // code in game_code\, and runs that code natively. Windows only.
 inline constexpr const char* kNativeExecutable = GAME_EXE;
 // Files of earlier releases a release no longer has, removed at the launcher's start (CleanUpAfterUpdate):
-// RB4Recomp.exe, the stand-in for launchers up to 0.1.3. (RB4Native.exe stays: since 0.7.3 a stand-in starting RB4.exe,
-// for the launchers of releases up to 0.7.2 to update.)
-inline constexpr const char* kRetiredFiles[] = {"RB4Recomp.exe", "RB4Recomp.exe.old-update"};
+// RB4Recomp.exe and RB4Native.exe, the stand-ins for launchers up to 0.1.3 and 0.7.2, and ForgeTool's 32-bit encoder.
+// Virus scanners took the last two for malware.
+inline constexpr const char* kRetiredFiles[] = {"RB4Recomp.exe", "RB4Recomp.exe.old-update", "RB4Native.exe",
+                                                "RB4Native.exe.old-update", "forgetool/x86/LibForgeVorbis.dll"};
 inline constexpr const char* kNativeCodeCheck = "game_code/eboot.bin";
 inline constexpr const char* kLauncherName = GAME_LAUNCHER;
 inline constexpr const char* kConfigFile = GAME_CONFIG;
@@ -98,11 +98,11 @@ inline constexpr bool kShadowQuality = false;
 
 // The frame rate row (Display, Smoothness): rb4_frame_rate, the PS4's vertical blank rate that the game presents on
 // (src/rb4/launcher_mode.cpp in the emulator). 60 as on the console; above it, rates the monitor reaches. The game
-// times songs by their audio, so a higher rate only draws more often.
+// times songs by their audio, so a higher rate only draws more often. 1000 (kUncappedFrameRate there): uncapped.
 inline constexpr const char* kFrameRateCvar = "rb4_frame_rate";
 inline constexpr bool kFrameRateIsBool = false;
-inline constexpr std::array<FrameRate, 8> kFrameRates{
-    {{60, 60}, {75, 75}, {90, 90}, {120, 120}, {144, 144}, {160, 160}, {165, 165}, {240, 240}}};
+inline constexpr std::array<FrameRate, 9> kFrameRates{
+    {{60, 60}, {75, 75}, {90, 90}, {120, 120}, {144, 144}, {160, 160}, {165, 165}, {240, 240}, {1000, 0}}};
 inline constexpr int kFrameRateDefault = 60;
 
 // No MSAA switch and no ultrawide switch of the game's own.
@@ -123,15 +123,27 @@ inline constexpr std::array<Language, 0> kLanguages{};
 // drawn there for this game): AMD FSR 1 (rb4_fsr) for a picture smaller than the window.
 // Settings > Game also: the Rock Shop with everything unlocked (rb4_rock_shop_unlocked: the game's own Rock Shop cheat,
 // any piece taken free).
-inline constexpr std::array<Toggle, 6> kToggles{{
+inline constexpr std::array<Toggle, 14> kToggles{{
     {.cvar = "rb4_discord_presence", .default_value = true, .group = ToggleGroup::kGame},
     {.cvar = "rb4_fsr", .default_value = false, .group = ToggleGroup::kUpscaling},
     {.cvar = "rb4_rock_shop_unlocked", .default_value = false, .group = ToggleGroup::kGame},
-    // RB4.exe's (runtime.cpp): the ding of a star earned in a song; Settings > Developer's Bot, the game's own
-    // autoplay.
+    // RB4.exe's (runtime.cpp): the ding of a star earned in a song.
     {.cvar = "rb4_star_sound", .default_value = true, .group = ToggleGroup::kGame},
-    {.cvar = "rb4_bot", .default_value = false, .group = ToggleGroup::kDeveloper},
-    {.cvar = "rb4_skip_intro", .default_value = false, .group = ToggleGroup::kDeveloper},
+    // The launcher's own (character_mods.cpp, KeepSongTitle): a changed game file in mods\.
+    {.cvar = "rb4_song_title", .default_value = false, .group = ToggleGroup::kGame},
+    // RB4.exe's (lyrics.cpp): the song's words over the song.
+    {.cvar = "rb4_lyrics", .default_value = false, .group = ToggleGroup::kGame},
+    {.cvar = "rb4_lyrics_game_font", .default_value = false, .group = ToggleGroup::kGame, .needs = "rb4_lyrics"},
+    {.cvar = "rb4_lyrics_box", .default_value = true, .group = ToggleGroup::kGame, .needs = "rb4_lyrics"},
+    {.cvar = "rb4_lyrics_one_line", .default_value = false, .group = ToggleGroup::kGame, .needs = "rb4_lyrics"},
+    // RB4.exe's (input/instrument_report.cpp).
+    {.cvar = "rb4_swap_cymbals", .default_value = false, .group = ToggleGroup::kGame},
+    {.cvar = "rb4_skip_intro", .default_value = false, .group = ToggleGroup::kGame},
+    // RB4.exe's (stage_kit.cpp): a song's lights for lights in the room.
+    {.cvar = "rb4_stage_kit_broadcast", .default_value = false, .group = ToggleGroup::kStageKit},
+    {.cvar = "rb4_stage_kit_wled", .default_value = false, .group = ToggleGroup::kStageKit},
+    // The launcher's own (App::WledPower): the WLED device on while the game runs.
+    {.cvar = "rb4_wled_power", .default_value = false, .group = ToggleGroup::kStageKit, .needs = "rb4_stage_kit_wled"},
 }};
 inline constexpr bool kHasModPacks = false;
 // The Convert tab: Clone Hero songs made into Rock Band 4 add-on folders by the LibForge fork's ForgeTool
@@ -141,9 +153,13 @@ inline constexpr bool kHasConvert = true;
 // controller reported to the game as a controller, a guitar or a drum kit (the Controls tab's Players section).
 inline constexpr std::array<const char*, 3> kInstrumentValues{"controller", "guitar", "drums"};
 // The launcher's button glyphs (Controls > Players > Glyphs; App::UpdateGlyphPictures, glyphs\ next to the launcher,
-// Xelu's free controller prompts, CC0): the controller's own with Automatic. The game keeps the PS4's own prompts.
+// Xelu's free controller prompts, CC0): the controller's own with Automatic, always now: rb4_game_glyphs is the row for both.
 inline constexpr std::array<const char*, 6> kGlyphValues{"auto", "original", "xbox_series", "ps5", "steam_deck",
                                                           "switch"};
+// The buttons shown, in the game's prompts and the launcher's (Settings > General > Launcher; character_mods.cpp, ButtonPictures, and RB4.exe's
+// lib_pad.cpp, ShowButtonsOf): the frets' colours alone, the controller's own (auto), or always one kind's.
+// With the colours the launcher shows the controller's own (App::UpdateGlyphPictures).
+inline constexpr std::array<const char*, 6> kGameGlyphValues{"colors", "auto", "xbox", "ps5", "steam_deck", "switch"};
 // The game's render resolution (Settings > Display > Screen, under Resolution): it draws and outputs at this size, the window shows it scaled
 // (the emulator passes the game's own -resolution switch; 1920x1080 is the PS4's). The usual 16:9 sizes, then the
 // usual 21:9 ones; the row shows those of the image's shape (page_settings.cpp, kRenderResolutionNames).
@@ -159,12 +175,11 @@ inline constexpr std::array<const char*, 2> kAutoStrumValues{"off", "on"};
 // output's gamma, a step 0.08), and trilinear filtering for the scene's textures. Anisotropic filtering is the
 // launcher's own row (anisotropic_override), which the game reads too.
 inline constexpr std::array<const char*, 4> kSharpeningValues{"off", "low", "medium", "high"};
+// AMD FSR 3.1 for the venue, the band and the crowd (RB4.exe's rb4/renderer/temporal.h), Settings > Graphics too.
+inline constexpr std::array<const char*, 5> kFsr3Values{"off", "native", "quality", "balanced", "performance"};
 // At most 6 values a row (GameTexts::choice_values).
 inline constexpr std::array<const char*, 5> kBrightnessValues{"-2", "-1", "0", "1", "2"};
 inline constexpr std::array<const char*, 2> kTextureFilteringValues{"game", "trilinear"};
-// Settings > Developer Settings > Bot's part (RB4.exe's PatchBot): every part, or one: the game's
-// beatmatchers are numbered by part (guitar, bass, drums), not by player.
-inline constexpr std::array<const char*, 4> kBotPartValues{"all", "guitar", "bass", "drums"};
 // The keyboard's player (Controls > Keyboard > Player; RB4.exe's pad library gives it the keyboard).
 inline constexpr std::array<const char*, 4> kKeyboardPlayerValues{"1", "2", "3", "4"};
 // Settings > Graphics > Quality (RB4.exe's LauncherPicture).
@@ -174,9 +189,22 @@ inline constexpr std::array<const char*, 2> kOnOffValues{"on", "off"};
 inline constexpr std::array<const char*, 3> kAntialiasingValues{"off", "fxaa", "cmaa"};
 inline constexpr std::array<const char*, 3> kTextureSharpnessValues{"game", "sharper", "sharpest"};
 inline constexpr std::array<const char*, 2> kHdrValues{"off", "on"};
+// NVIDIA Reflex (RB4.exe's vk_swapchain.cpp).
+inline constexpr std::array<const char*, 4> kReflexValues{"auto", "off", "on", "boost"};
 inline constexpr std::array<const char*, 5> kHdrWhiteValues{"100", "150", "200", "250", "300"};
 inline constexpr std::array<const char*, 6> kHdrPeakValues{"400", "600", "800", "1000", "1500", "2000"};
-inline constexpr std::array<Choice, 26> kChoices{{
+// Settings > General > Launcher logo: the Home page's (recomp_launcher/resources.h's IDR_LOGO_COLOR and those after it).
+inline constexpr std::array<const char*, 5> kLogoValues{"color", "color_outlined", "black_outlined",
+                                                       "black_white_text", "black"};
+// Settings > General > Guitar timing (RB4.exe's guitar_timing.cpp): how guitar and bass notes are judged, the game's
+// way or Clone Hero's.
+inline constexpr std::array<const char*, 2> kGuitarTimingValues{"game", "casual"};
+// Settings > General > Guitar effects switch (RB4.exe's launcher_mode.cpp): the switch of a Rock Band guitar, or one
+// position for every guitar.
+inline constexpr std::array<const char*, 6> kGuitarEffectsValues{"switch", "none", "wah", "echo", "vibe", "chorus"};
+// Settings > General > Menu music (RB4.exe's menu_music.h).
+inline constexpr std::array<const char*, 4> kMenuMusicValues{"game", "original", "rivals", "all"};
+inline constexpr std::array<Choice, 37> kChoices{{
     {.cvar = "rb4_player1_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player2_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player3_instrument", .values = kInstrumentValues, .default_value = "controller", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
@@ -187,10 +215,10 @@ inline constexpr std::array<Choice, 26> kChoices{{
     {.cvar = "rb4_player2_auto_strum", .values = kAutoStrumValues, .default_value = "off", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player3_auto_strum", .values = kAutoStrumValues, .default_value = "off", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_player4_auto_strum", .values = kAutoStrumValues, .default_value = "off", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
+    {.cvar = "rb4_fsr3", .values = kFsr3Values, .default_value = "off", .group = ToggleGroup::kUpscaling, .quoted = true},
     {.cvar = "rb4_sharpening", .values = kSharpeningValues, .default_value = "off", .group = ToggleGroup::kUpscaling, .quoted = true},
     {.cvar = "rb4_brightness", .values = kBrightnessValues, .default_value = "0", .group = ToggleGroup::kUpscaling},
     {.cvar = "rb4_texture_filtering", .values = kTextureFilteringValues, .default_value = "game", .group = ToggleGroup::kUpscaling, .quoted = true},
-    {.cvar = "rb4_bot_part", .values = kBotPartValues, .default_value = "all", .group = ToggleGroup::kDeveloper, .quoted = true, .needs = "rb4_bot"},
     {.cvar = "rb4_keyboard_player", .values = kKeyboardPlayerValues, .default_value = "1", .group = ToggleGroup::kControlsGlyphs, .quoted = true},
     {.cvar = "rb4_quality_level", .values = kQualityLevelValues, .default_value = "game", .group = ToggleGroup::kQuality, .quoted = true},
     {.cvar = "rb4_shadows", .values = kShadowValues, .default_value = "high", .group = ToggleGroup::kQuality, .quoted = true},
@@ -200,9 +228,21 @@ inline constexpr std::array<Choice, 26> kChoices{{
     {.cvar = "rb4_depth_of_field", .values = kOnOffValues, .default_value = "on", .group = ToggleGroup::kQuality, .quoted = true},
     {.cvar = "rb4_antialiasing", .values = kAntialiasingValues, .default_value = "cmaa", .group = ToggleGroup::kQuality, .quoted = true},
     {.cvar = "rb4_texture_sharpness", .values = kTextureSharpnessValues, .default_value = "game", .group = ToggleGroup::kQuality, .quoted = true},
+    // RB4.exe's (rb4/renderer/raytrace.h).
+    {.cvar = "rb4_ray_tracing", .values = kHdrValues, .default_value = "off", .group = ToggleGroup::kQuality, .quoted = true},
+    {.cvar = "rb4_rt_shadows", .values = kOnOffValues, .default_value = "on", .group = ToggleGroup::kQuality, .quoted = true, .shown_row = "rb4_ray_tracing", .shown_values = "on"},
+    {.cvar = "rb4_rt_occlusion", .values = kOnOffValues, .default_value = "on", .group = ToggleGroup::kQuality, .quoted = true, .shown_row = "rb4_ray_tracing", .shown_values = "on"},
+    {.cvar = "rb4_rt_bounce", .values = kOnOffValues, .default_value = "on", .group = ToggleGroup::kQuality, .quoted = true, .shown_row = "rb4_ray_tracing", .shown_values = "on"},
+    {.cvar = "rb4_rt_reflections", .values = kOnOffValues, .default_value = "on", .group = ToggleGroup::kQuality, .quoted = true, .shown_row = "rb4_ray_tracing", .shown_values = "on"},
+    {.cvar = "rb4_reflex", .values = kReflexValues, .default_value = "auto", .group = ToggleGroup::kQuality, .quoted = true},
     {.cvar = "rb4_hdr", .values = kHdrValues, .default_value = "off", .group = ToggleGroup::kQuality, .quoted = true},
     {.cvar = "rb4_hdr_white", .values = kHdrWhiteValues, .default_value = "200", .group = ToggleGroup::kQuality, .shown_row = "rb4_hdr", .shown_values = "on"},
     {.cvar = "rb4_hdr_peak", .values = kHdrPeakValues, .default_value = "1000", .group = ToggleGroup::kQuality, .shown_row = "rb4_hdr", .shown_values = "on"},
+    {.cvar = "rb4_game_glyphs", .values = kGameGlyphValues, .default_value = "colors", .group = ToggleGroup::kLauncher, .quoted = true},
+    {.cvar = "rb4_launcher_logo", .values = kLogoValues, .default_value = "color", .group = ToggleGroup::kLauncher, .quoted = true},
+    {.cvar = "rb4_guitar_timing", .values = kGuitarTimingValues, .default_value = "game", .group = ToggleGroup::kGame, .quoted = true},
+    {.cvar = "rb4_guitar_effects", .values = kGuitarEffectsValues, .default_value = "switch", .group = ToggleGroup::kGame, .quoted = true},
+    {.cvar = "rb4_menu_music", .values = kMenuMusicValues, .default_value = "game", .group = ToggleGroup::kGame, .quoted = true},
 }};
 inline constexpr bool kHighwayPreview = false;
 inline constexpr HighwayGallery kHighwayGallery{};

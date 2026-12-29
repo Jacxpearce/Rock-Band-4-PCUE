@@ -14,8 +14,16 @@ const GameTexts& GameTextsFor(uint32_t) {
                   "AMD FSR 1", "Sharper enlarging when the render resolution is below your screen's.",
                   "Rock Shop: everything unlocked", "Every outfit piece, instrument and track skin free in the Rock Shop.",
                   "Star sound", "The ding each time the band earns a star in a song.",
-                  "Bot", "The game plays every note by itself.",
-                  "Skip the intro", "The game opens on its title screen, without the logo's movie."},
+                  "Song title stays on screen", "The song's title and artist, for the whole song.",
+                  "Lyrics", "The song's words at the top of the screen while you play, as karaoke.",
+                  "Rock Band 4 font", "The lyrics in the game's own font.",
+                  "Box behind the lyrics", "A black box behind the words, so they are easier to read.",
+                  "Only the current line", "The line being sung, without the next one under it.",
+                  "Swap drum pads and cymbals", "For a drum kit or adapter whose pads play as cymbals.",
+                  "Skip the intro", "The game opens on its title screen, without the logo's movie.",
+                  "Broadcast on the network", "Stage Kit commands, for StageKitPied and programs like it.",
+                  "WLED", "The game lights a WLED device itself, with no other program.",
+                  "Automatically turn on/off", "The WLED device on when the game starts, and off when you are back here."},
       .toggle_help = {"While Discord is open on this PC, your profile shows Playing Rock Band 4, with the main menu "
                       "or the song you play (its title, artist and time). Off: Discord shows nothing from the game.",
                       "When the render resolution (Display) is lower than the window or screen, AMD FidelityFX Super "
@@ -26,25 +34,44 @@ const GameTexts& GameTextsFor(uint32_t) {
                       "(the shop marks it CHEAT! (UNLOCKED)). Off: the shop as the game has it.",
                       "On, a sound plays each time the band's score earns another star during a song. Off: the "
                       "stars still fill on screen, silently, as in Practice.",
-                      "The game's own autoplay: guitar, bass, drums and keys hit every note on time by themselves "
-                      "(vocals are not played). For testing songs and charts; it applies the next time the game "
-                      "starts.",
+                      "On, the title and artist shown when a song starts stay until it ends. Off: they fade out after "
+                      "a few seconds, as on the console. It applies the next time the game starts.",
+                      "On, the line being sung is at the top of the screen, its words lighting up in time, and the next "
+                      "line under it. For songs with vocals. When someone in the band sings, the game shows its own "
+                      "instead. It applies the next time the game starts.",
+                      "On, the lyrics are in the font the game shows its own in, read from your game's files. Off: the "
+                      "launcher's font. It applies the next time the game starts.",
+                      "On, the words are on a dark box. Off: only the words, with a thin dark edge. It applies the next "
+                      "time the game starts.",
+                      "On, only the line being sung is shown. Off: the next line is under it, smaller. It applies the "
+                      "next time the game starts.",
+                      "On, a hit that the kit calls a cymbal is a pad, and the other way round. The kick pedals and the kit's "
+                      "buttons stay as they are. For kits that the PC sees as a controller, such as with some Xbox 360 MIDI "
+                      "Pro Adapters. It applies the next time the game starts.",
                       "On, the game goes from the rating to its title screen as soon as it has loaded what it "
-                      "needs, without the Harmonix logo's movie. Off: as on the console."},
+                      "needs, without the Harmonix logo's movie. Off: as on the console.",
+                      "On, the game sends the lights of the song you play over your network, as commands of the Rock Band "
+                      "Stage Kit (UDP port 21070), for a program such as StageKitPied:\n"
+                      "github.com/Blasteroids/StageKitPied\nSongs with fog cues send those too. Has flashing lights. It applies the next time the game starts.",
+                      "On, the game shows the song's lights on LEDs run by WLED, which goes back to its own effect after the "
+                      "song. If another program lights the same device, turn that off there. Has "
+                      "flashing lights. It applies the next time the game starts.",
+                      "On, the launcher turns your WLED device on when the game starts, and off when the game closes and you "
+                      "are back in the launcher. Between songs it shows its own effect. Off: it stays as you left it."},
       .choices = {"Player 1's instrument", "What the game sees player 1's controller as.",
                   "Player 2's instrument", "What the game sees player 2's controller as.",
                   "Player 3's instrument", "What the game sees player 3's controller as.",
                   "Player 4's instrument", "What the game sees player 4's controller as.",
                   "Render resolution", "The size the game draws at. 1920x1080 is the PS4's.",
-                  "Button glyphs", "The buttons the launcher shows. The game keeps its own.",
+                  "Button glyphs", "The buttons the launcher shows.",
                   "Player 1's auto strum", "Playing guitar, the frets play notes without strumming.",
                   "Player 2's auto strum", "Playing guitar, the frets play notes without strumming.",
                   "Player 3's auto strum", "Playing guitar, the frets play notes without strumming.",
                   "Player 4's auto strum", "Playing guitar, the frets play notes without strumming.",
+                  "AMD FSR 3.1 (stage)", "Smoother edges on the stage and the band. For any graphics card.",
                   "Sharpening", "AMD CAS-style sharpening (RCAS) of the whole picture.",
                   "Brightness", "Lighter or darker than the game's own picture.",
                   "Texture filtering", "How smoothly textures blend into the distance.",
-                  "Bot's part", "The part the bot plays.",
                   "Keyboard's player", "The player the keyboard plays as.",
                   "Detail level", "The game's own quality level: lighting, shadows and effects.",
                   "Shadows", "The spotlights' shadows. High is the PS4's.",
@@ -54,9 +81,20 @@ const GameTexts& GameTextsFor(uint32_t) {
                   "Depth of field", "The blur behind or before what the camera looks at.",
                   "Antialiasing", "Smooths jagged edges. CMAA is the game's own.",
                   "Texture sharpness", "Clearer textures in the distance.",
+                  "Ray tracing", "Stage lights cast real shadows. For RTX and RX 6000 cards or newer.",
+                  "Ray traced shadows", "Stage lights are blocked by what stands in their way.",
+                  "Ray traced ambient occlusion", "Soft shading where things meet, found with rays.",
+                  "Ray traced global illumination", "Light that bounces off the stage and the band.",
+                  "Ray traced reflections", "Smooth surfaces show what is around them.",
+                  "NVIDIA Reflex", "Less delay on GeForce cards. Boost keeps the card's speed up.",
                   "HDR", "Brighter lights on an HDR screen. Turn on HDR in Windows too.",
                   "HDR white", "How bright white is, in nits: menus, text and the highway.",
-                  "HDR peak", "The brightest your screen gets, in nits."},
+                  "HDR peak", "The brightest your screen gets, in nits.",
+                  "On-screen buttons", "The buttons the game and the launcher show.",
+                  "Launcher logo", "The logo on the Home page.",
+                  "Guitar timing", "How strict the game is with guitar and bass notes.",
+                  "Guitar effects switch", "The sound effect picked by a Rock Band guitar's five-way switch.",
+                  "Menu music", "The songs that play in the game's menus."},
       .choice_help = {
           "Vocals: a controller as the game's own, for a player who sings (with the microphone chosen on the "
           "Controls tab) or only uses the menus. Guitar: a guitar the PC sees as a controller (an Xbox 360 guitar, "
@@ -73,6 +111,10 @@ const GameTexts& GameTextsFor(uint32_t) {
           "works). In the menus the frets work as always. For a player whose instrument is Guitar, on the keyboard "
           "or a controller.",
           nullptr, nullptr, nullptr,
+          "The stage, the band and the crowd are made from several pictures, for finer edges that crawl less. Native draws "
+          "them at the render resolution: the best picture, and the most work for the graphics card. Quality, Balanced and "
+          "Performance draw them 1.5, 1.7 and 2 times smaller and enlarge them, which is faster than Native. The highway and "
+          "the notes stay as sharp as they are. It can change while the game runs (Settings, RB4PC Settings).",
           "Sharpens the final picture with AMD's Robust Contrast Adaptive Sharpening, at any render resolution, with "
           "AMD FSR 1 or without it. Low is subtle; High is strong and can show halos on the highway's edges.",
           "The picture's gamma: each step a little lighter or darker than the game's own (the middle). For a dark "
@@ -80,8 +122,6 @@ const GameTexts& GameTextsFor(uint32_t) {
           "Game's own: as the PS4 draws. Trilinear: the textures of the stage, the crowd and the highway blend between "
           "their detail levels instead of stepping, so no visible lines where they get blurrier. Anisotropic filtering "
           "(below) keeps them sharp at an angle, such as the highway toward the horizon.",
-          "Every part: the game plays guitar, bass and drums by itself. Guitar, Bass or Drums: only that part; the "
-          "others play as usual (vocals are never played by the bot). It applies the next time the game starts.",
           "The player the keyboard plays as in the game. Player 1 by default; Player 2 or more lets a second "
           "player use the keyboard while player 1 has a controller.",
           "Game's own: the level the game chooses. Low, Medium and High are the game's own levels for its lights, "
@@ -96,11 +136,36 @@ const GameTexts& GameTextsFor(uint32_t) {
           "every render resolution. FXAA is a little faster and softer. Off is the fastest, with jagged edges.",
           "Reads textures at a finer detail level than the game does. Sharpest can shimmer when the camera moves. "
           "Anisotropic filtering (below) goes well with it.",
+          "Experimental. The stage lights' shadows, and the darker corners where things meet, are found with rays through "
+          "the stage, the crowd and the band. It needs a graphics card with ray tracing (NVIDIA RTX, AMD RX 6000, Intel "
+          "Arc, or newer) and makes the game slower; on another card it stays off. It applies the next time the game starts.",
+          "Off: only the spotlights' own shadow pictures (Shadows, above) are left. Off is faster.",
+          "Off: the game's own ambient occlusion is used (Ambient occlusion, above).",
+          "Off is faster, with darker corners.",
+          "Off: the game's own reflections, a picture of the place that does not show the band.",
+          "Automatic: On + Boost while ray tracing is on, else off. On: NVIDIA's driver times the game's pictures so that they wait less before the screen shows them. On + Boost also "
+          "keeps the graphics card from slowing down between pictures, which helps against stutter and uses more power. "
+          "For GeForce cards; on another it does nothing. It can change while the game runs (Settings, RB4PC Settings).",
           "Shows lights brighter than white on an HDR screen. HDR must be on in Windows (Settings > System > Display); "
           "without it the game stays in SDR. AMD FSR 1 and Sharpening do not apply in HDR.",
           "How bright white is in the menus, the text and the highway. 200 suits most rooms; higher for a bright one.",
           "Set it to your screen's highest HDR brightness (its specifications say it, such as HDR600 or HDR1000). "
-          "Too high, and the brightest lights lose their detail."},
+          "Too high, and the brightest lights lose their detail.",
+          "Colors: the game shows green, red, yellow, blue and orange without letters, the launcher your controller's "
+          "buttons. Automatic: both show the buttons of the controller you used last. The others always show that "
+          "controller's buttons. In the game it applies the next time it starts.",
+          "The logo on the launcher's Home page. The one on the game's main menu is chosen in the game: the Start menu's "
+          "RB4PC Settings, Visuals, Menu Logo.",
+          "Rock Band 4: the game's own. Casual: close to Clone Hero, and easier. Fast notes keep a window of 140 ms (the "
+          "game shrinks it to the gap between two notes), a HOPO's fret can be pressed any time after the note before it "
+          "(infinite front end), a wrong fret does not spoil the next HOPO, and a strum waits a little longer for its "
+          "frets. For guitar and bass, also online, but not with Precision Mode or Drunk Mode on. It applies the next time the game starts.",
+          "The guitar's own: the switch on a Rock Band guitar picks the effect. The others keep one effect, or none, and the "
+          "game no longer listens to the switch: for guitars that have none and change the effect when tilted, such as "
+          "the Guitar Hero X-plorer. Tilting for Overdrive still works. It applies the next time the game starts.",
+          "Original: 11 songs from the game's launch. Rivals: 21 songs by the bands that came with the Rivals expansion. "
+          "Shuffle all: both. With these, the songs come in a random order. Game's own: the game's own order. The title "
+          "screen keeps its music. It applies the next time the game starts."},
       .choice_values = {{{"Vocals", "Guitar", "Drums"},
                          {"Vocals", "Guitar", "Drums"},
                          {"Vocals", "Guitar", "Drums"},
@@ -111,10 +176,10 @@ const GameTexts& GameTextsFor(uint32_t) {
                          {"Off", "On"},
                          {"Off", "On"},
                          {"Off", "On"},
+                         {"Off", "Native", "Quality", "Balanced", "Performance"},
                          {"Off", "Low", "Medium", "High"},
                          {"Darker", "Slightly darker", "Default", "Slightly brighter", "Brighter"},
                          {"Game's own", "Trilinear"},
-                         {"Every part", "Guitar", "Bass", "Drums"},
                          {"Player 1", "Player 2", "Player 3", "Player 4"},
                          {"Game's own", "Low", "Medium", "High"},
                          {"Off", "Low", "Medium", "High", "Ultra"},
@@ -125,8 +190,19 @@ const GameTexts& GameTextsFor(uint32_t) {
                          {"Off", "FXAA", "CMAA"},
                          {"Game's own", "Sharper", "Sharpest"},
                          {"Off", "On"},
+                         {"On", "Off"},
+                         {"On", "Off"},
+                         {"On", "Off"},
+                         {"On", "Off"},
+                         {"Automatic", "Off", "On", "On + Boost"},
+                         {"Off", "On"},
                          {},
-                         {}}},
+                         {},
+                         {"Colors", "Automatic", "Xbox", "PlayStation", "Steam Deck", "Nintendo Switch"},
+                         {"Color", "Color outlined", "Black outlined", "Black, white text", "Black"},
+                         {"Rock Band 4", "Casual"},
+                         {"The guitar's own", "No effect", "Wah-wah", "Echo", "Vibe", "Chorus"},
+                         {"Game's own", "Original", "Rivals", "Shuffle all"}}},
       .extracting_title = "Installing the game",
       .extracting_text =
           "RB4.exe installs the game, its update and its add-ons from your packages. This takes 10 to 30 "

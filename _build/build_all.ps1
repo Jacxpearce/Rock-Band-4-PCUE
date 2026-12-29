@@ -5,8 +5,8 @@
 #   4. the launcher and online play's programs, compiled (also in launcher\launcher_build.log)
 #   5. the package, staged in build\package (not kept anywhere else)
 #   6. the release: ..\Releases\RB4PC-<version> and RB4PC-<version>.zip
-# Every build is a new version, one more than the last: 0.1.5 -> 0.1.6, 0.1.9 -> 0.2.0. After 0.9.x
-# comes 1.0.0, then 1.0.1 and on. It is written
+# Every build is a new version, one more than the last: 0.1.5 -> 0.1.6, 0.1.9 -> 0.2.0. After 0.9.9
+# comes 0.9.91, then 0.9.92 and on: never 1.0.0 by itself. It is written
 # to launcher\res\version.h and README.md's "Latest version" line before compiling, and put back if the build fails.
 # A summary goes to build_all.log. Double-click build_all.bat to run it, or run this file from PowerShell.
 #
@@ -89,7 +89,7 @@ $major = [int]$match.Groups[1].Value
 $minor = [int]$match.Groups[2].Value
 $patch = [int]$match.Groups[3].Value + 1
 if ($major -eq 0 -and $minor -eq 9) {
-    $major = 1; $minor = 0; $patch = 0  # the last 0.9 -> 1.0.0
+    if ($patch -eq 10) { $patch = 91 }  # 0.9.9 -> 0.9.91, never 1.0.0 by itself
 } else {
     if ($patch -gt 9) { $patch = 0; $minor++ }
     if ($minor -gt 9) { $minor = 0; $major++ }
@@ -146,28 +146,55 @@ Set-Location -LiteralPath $Src
 cmd /c 'git am --abort >nul 2>&1'
 $rebase = Join-Path $Src '.git\rebase-apply'
 if (Test-Path -LiteralPath $rebase) { Remove-Item -LiteralPath $rebase -Recurse -Force }
-# -f: files changed by hand in src\ (a copy of someone's changes) do not stop the checkout; the patches are what is
-# built. Then files a previous build's patches added, which git no longer tracks, are removed.
-if ((Run $BuildLog 'git' @('checkout', '-q', '-f', '-B', 'rb4-work', '39e61201')) -ne 0) { Finish 22 'git checkout failed (see build.log)' }
-if ((Run $BuildLog 'git' @('reset', '-q', '--hard')) -ne 0) { Finish 24 'git reset failed (see build.log)' }
-if ((Run $BuildLog 'git' @('clean', '-fdq')) -ne 0) { Finish 24 'git clean failed (see build.log)' }
-$patches = Get-ChildItem -LiteralPath (Join-Path $Root 'patches') -Filter '*.patch' | Sort-Object Name
-$i = 0
-foreach ($patch in $patches) {
-    $i++
-    Write-Progress -Activity 'Applying the patches' -Status $patch.Name -PercentComplete ($i * 100 / $patches.Count)
-    Say ('  {0,3}/{1}  {2}' -f $i, $patches.Count, $patch.Name)
-    if ((Run $BuildLog 'git' @('am', '-q', $patch.FullName)) -ne 0) {
-        cmd /c 'git am --abort >nul 2>&1'
-        Write-Progress -Activity 'Applying the patches' -Completed
-        Finish 23 "$($patch.Name) did not apply (see build.log)"
+# The patches go into an index of their own, all with one command, and src\ is then switched to the result: only files that
+# differ from the last build are written, so only those compile again. (git am rewrote every patched file, every build.)
+$patches = @(Get-ChildItem -LiteralPath (Join-Path $Root 'patches') -Filter '*.patch' | Sort-Object Name)
+Say "Applying $($patches.Count) patches..."
+$copies = Join-Path $Src '.git\rb4-patches'
+if (Test-Path -LiteralPath $copies) { Remove-Item -LiteralPath $copies -Recurse -Force }
+New-Item -ItemType Directory -Path $copies | Out-Null
+# Copies with short names (a command line has a limit) and without the CRs that git may add to them on Windows.
+$latin1 = [Text.Encoding]::GetEncoding(28591)  # every byte stays as it is
+$names = for ($i = 0; $i -lt $patches.Count; $i++) {
+    [IO.File]::WriteAllText((Join-Path $copies "$i.patch"), [IO.File]::ReadAllText($patches[$i].FullName, $latin1).Replace("`r`n", "`n"), $latin1)
+    ".git/rb4-patches/$i.patch"
+}
+$apply = @('apply', '--cached', '--whitespace=nowarn')
+$env:GIT_INDEX_FILE = Join-Path $Src '.git\rb4-patches\index'
+if ((Run $BuildLog 'git' @('read-tree', '39e61201')) -ne 0) { Finish 22 'git read-tree failed (see build.log)' }
+if ((Run $BuildLog 'git' ($apply + $names)) -ne 0) {
+    # One by one, to say which.
+    for ($i = 0; $i -lt $patches.Count; $i++) {
+        if ((Run $BuildLog 'git' ($apply + $names[$i])) -ne 0) { Finish 23 "$($patches[$i].Name) did not apply (see build.log)" }
     }
 }
-Write-Progress -Activity 'Applying the patches' -Completed
+$tree = & git write-tree
+$env:GIT_INDEX_FILE = $null
+$commit = if ($tree) { & git commit-tree $tree -p 39e61201 -m 'Rock Band 4 PC' }
+if (-not $commit) { Finish 23 'the patched source could not be saved in git' }
+# -f: files changed by hand in src\ (a copy of someone's changes) do not stop the checkout; the patches are what is
+# built. Then files that git does not track are removed.
+if ((Run $BuildLog 'git' @('checkout', '-q', '-f', '-B', 'rb4-work', $commit)) -ne 0) { Finish 22 'git checkout failed (see build.log)' }
+if ((Run $BuildLog 'git' @('clean', '-fdq')) -ne 0) { Finish 24 'git clean failed (see build.log)' }
 Say 'Updating the submodules...'
 if ((Run $BuildLog 'git' @('submodule', 'update', '--init', '--recursive', '--depth', '1')) -ne 0) { Finish 25 'the submodules could not be updated (see build.log)' }
-# Put back any file missing from the submodules (a copy of this folder can leave some out).
-if ((Run $BuildLog 'git' @('submodule', 'foreach', '--quiet', '--recursive', 'git checkout -q -- .')) -ne 0) { Finish 27 'the submodules could not be restored (see build.log)' }
+# Put back any file missing from the submodules (a copy of this folder can leave some out). The two changed below keep
+# their changes: put back and changed again at every build, they would compile again at every build.
+if ((Run $BuildLog 'git' @('submodule', 'foreach', '--quiet', '--recursive',
+            'case $sm_path in externals/sdl3|externals/openal-soft) git ls-files -z -d | git checkout-index -q -z --stdin ;; *) git checkout -q -- . ;; esac')) -ne 0) {
+    Finish 27 'the submodules could not be restored (see build.log)'
+}
+# SDL's scan for DirectInput controllers on a thread of its own, as the launcher's copy of SDL has it: a device that does
+# not answer froze the game for 10 seconds when a controller came or went. (The submodules are as downloaded here.)
+$sdl = Join-Path $Src 'externals\sdl3'
+$sdlPatch = Join-Path $Root 'sdl3-directinput-scan.patch'
+$sdlApplied = Join-Path $Src '.git\rb4-sdl3.patch'  # the one that is in SDL now
+$same = (Test-Path -LiteralPath $sdlApplied) -and (Get-FileHash -LiteralPath $sdlApplied).Hash -eq (Get-FileHash -LiteralPath $sdlPatch).Hash
+if (-not $same -or (Run $BuildLog 'git' @('-C', $sdl, 'apply', '--reverse', '--check', '--ignore-whitespace', $sdlPatch)) -ne 0) {
+    if ((Run $BuildLog 'git' @('-C', $sdl, 'checkout', '-q', '--', '.')) -ne 0 -or
+        (Run $BuildLog 'git' @('-C', $sdl, 'apply', '--ignore-whitespace', $sdlPatch)) -ne 0) { Finish 28 'the SDL change did not apply (see build.log)' }
+    Copy-Item -LiteralPath $sdlPatch -Destination $sdlApplied -Force
+}
 # OpenAL Soft takes the address of std::unique_ptr::operator*, which Visual Studio 18's library no longer allows:
 # the same with a lambda (done once; nothing else of the submodule is changed).
 $alc = Join-Path $Src 'externals\openal-soft\alc\alc.cpp'
@@ -176,8 +203,21 @@ $fixed = $text.Replace('std::views::transform(&ContextBase::EffectSlotCluster::o
     'std::views::transform([](ContextBase::EffectSlotCluster &cluster) -> auto& { return *cluster; })')
 if ($fixed -ne $text) { [IO.File]::WriteAllText($alc, $fixed); Say 'OpenAL fix applied' }
 
+# CMake refuses a build folder made while the project was in another place: made anew after a move (all of it compiles
+# again, once).
+foreach ($part in 'build', 'launcher\launcher_build', 'online\somp\build', 'online\steam\build') {
+    $folder = Join-Path $Root $part
+    $cache = Join-Path $folder 'CMakeCache.txt'
+    if (-not (Test-Path -LiteralPath $cache)) { continue }
+    $made = [regex]::Match([IO.File]::ReadAllText($cache), '(?m)^CMAKE_CACHEFILE_DIR:INTERNAL=([^\r\n]*)').Groups[1].Value
+    if ($made -and $made.Replace('/', '\') -ne $folder) {
+        Say "the project was moved: $part is built anew"
+        Remove-Item -LiteralPath $folder -Recurse -Force
+    }
+}
+
 # --- 3. RB4.exe ---
-Step 3 'Compiling RB4.exe (20-60 minutes the first time, less after)'
+Step 3 'Compiling RB4.exe (20-60 minutes the first time, then only what changed)'
 $build = Join-Path $Root 'build'
 if ((Run $BuildLog 'cmake' @('-S', '.', '-B', $build, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
             '-DCMAKE_C_COMPILER=clang-cl', '-DCMAKE_CXX_COMPILER=clang-cl', '-DENABLE_DISCORD_RPC=OFF')) -ne 0) {
@@ -196,11 +236,9 @@ if ((Run $LauncherLog 'cmake' @('-S', '.', '-B', 'launcher_build', '-G', 'Ninja'
             '-DCMAKE_C_COMPILER=clang-cl', '-DCMAKE_CXX_COMPILER=clang-cl')) -ne 0) {
     Finish 40 'the launcher could not be configured (see launcher\launcher_build.log)'
 }
-if ((Run $LauncherLog 'cmake' @('--build', 'launcher_build', '--target', 'rb4_launcher', 'rb4native_stub')) -ne 0) { Finish 41 'the launcher did not compile (see launcher\launcher_build.log)' }
+if ((Run $LauncherLog 'cmake' @('--build', 'launcher_build', '--target', 'rb4_launcher')) -ne 0) { Finish 41 'the launcher did not compile (see launcher\launcher_build.log)' }
 $launcher = Join-Path $LauncherDir 'launcher_build\Rock Band 4 Launcher.exe'
 if (-not (Test-Path -LiteralPath $launcher)) { Finish 42 'the launcher was not produced (see launcher\launcher_build.log)' }
-$stub = Join-Path $LauncherDir 'launcher_build\RB4Native.exe'
-if (-not (Test-Path -LiteralPath $stub)) { Finish 43 'the RB4Native.exe stand-in was not produced (see launcher\launcher_build.log)' }
 # The launcher itself since RecompLauncher 4.0: gxnova.dll, which "Rock Band 4 Launcher.exe" opens.
 $gxnova = Join-Path $LauncherDir 'launcher_build\gxnova.dll'
 if (-not (Test-Path -LiteralPath $gxnova)) { Finish 44 'gxnova.dll was not produced (see launcher\launcher_build.log)' }
@@ -239,10 +277,9 @@ $Out = Join-Path $Root 'build\package'
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 Folder $Out | Out-Null
 Copy-Item -LiteralPath $native -Destination $Out -Force
-# RB4Native.exe is now only a stand-in that starts RB4.exe (for the launchers of releases up to 0.7.2, whose updater
-# wants a file of that name); RB4Recomp.exe (the stand-in for launchers up to 0.1.3) and RB4Game.dll are no longer shipped.
-Copy-Item -LiteralPath $stub -Destination $Out -Force
-foreach ($old in @('RB4Game.dll', 'RB4Recomp.exe')) {
+# RB4Native.exe (a stand-in for launchers up to 0.7.2, which virus scanners took for malware), RB4Recomp.exe (one for
+# launchers up to 0.1.3) and RB4Game.dll are no longer shipped.
+foreach ($old in @('RB4Game.dll', 'RB4Recomp.exe', 'RB4Native.exe')) {
     $path = Join-Path $Out $old
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force; Say "removed the old $old" }
 }
@@ -269,14 +306,38 @@ CopyFiles (Join-Path $Online 'steam') 'valve.mjs' (Join-Path $onlineOut 'steam')
 foreach ($program in $onlinePrograms) {
     Copy-Item -LiteralPath (Join-Path $Online $program) -Destination (Folder (Split-Path (Join-Path $onlineOut $program) -Parent)) -Force
 }
+# Node.js (MIT), which the server runs on: its own node.exe, in online\node\. Downloaded once into cache\, and used only
+# when it is signed by the OpenJS Foundation, who make it.
+$NodeVersion = 'v24.24.0'
+$NodeExe = Join-Path (Folder (Join-Path $Root 'cache')) "node-$NodeVersion-win-x64.exe"
+if (-not (Test-Path -LiteralPath $NodeExe)) {
+    try {
+        Say "downloading Node.js $NodeVersion"
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = 'SilentlyContinue'  # its bar makes a download many times slower
+        Invoke-WebRequest -UseBasicParsing -Uri "https://nodejs.org/dist/$NodeVersion/win-x64/node.exe" -OutFile "$NodeExe.part"
+        Move-Item -LiteralPath "$NodeExe.part" -Destination $NodeExe -Force
+    } catch {
+        Remove-Item -LiteralPath "$NodeExe.part" -Force -ErrorAction SilentlyContinue
+        Finish 48 "Node.js could not be downloaded: $_"
+    }
+}
+$signature = Get-AuthenticodeSignature -LiteralPath $NodeExe
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O="?OpenJS Foundation' -or (& $NodeExe --version) -ne $NodeVersion) {
+    Finish 49 "$NodeExe is not Node.js $NodeVersion signed by the OpenJS Foundation: delete it and build again"
+}
+Copy-Item -LiteralPath $NodeExe -Destination (Join-Path (Folder (Join-Path $onlineOut 'node')) 'node.exe') -Force
+Copy-Item -LiteralPath (Join-Path $Online 'third_party\node\LICENSE') -Destination (Join-Path $Out 'licenses\Node.js.txt') -Force
+Say "Node.js $NodeVersion copied into online\node\"
 Copy-Item -LiteralPath (Join-Path $Online 'third_party\raknet\LICENSE') -Destination (Join-Path $Out 'licenses\RakNet-BSD.txt') -Force
 Copy-Item -LiteralPath (Join-Path $Online 'third_party\raknet\PATENTS') -Destination (Join-Path $Out 'licenses\RakNet-PATENTS.txt') -Force
-# ForgeTool, the LibForge fork's command line (LGPL 2.1, D:\LibForge-RE\LibForge): the Convert tab's converter, in
+# ForgeTool, the LibForge fork's command line (LGPL 2.1, LibForge-RE\LibForge next to this project's folder): the Convert tab's converter, in
 # forgetool\ next to the launcher. Built there with its build.ps1; skipped with a warning when it is not built.
-$LibForge = 'D:\LibForge-RE\LibForge'
+$LibForge = [IO.Path]::GetFullPath((Join-Path $Root '..\..\LibForge-RE\LibForge'))
 $ForgeTool = Join-Path $LibForge 'LibForge\ForgeTool\bin\Release'
 if (Test-Path -LiteralPath (Join-Path $ForgeTool 'ForgeTool.exe')) {
     CopyTree $ForgeTool (Join-Path $Out 'forgetool')
+    Remove-Item -LiteralPath (Join-Path $Out 'forgetool\x86') -Recurse -Force -ErrorAction SilentlyContinue  # for 32-bit Windows, where the game does not run
     Get-ChildItem -LiteralPath (Join-Path $Out 'forgetool') -Recurse -File | Where-Object { $_.Extension -in '.pdb', '.xml' } | Remove-Item -Force  # for developers
     Copy-Item -LiteralPath (Join-Path $LibForge 'LICENSE.txt') -Destination (Join-Path $Out 'licenses\LibForge-LGPL.txt') -Force
     Say "ForgeTool copied from $ForgeTool"
@@ -325,7 +386,7 @@ Folder $Releases | Out-Null
 $dist = Join-Path $Releases $name
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
 Folder $dist | Out-Null
-foreach ($file in @('RB4.exe', 'RB4Native.exe', 'Rock Band 4 Launcher.exe', 'gxnova.dll', 'LICENSE.txt', 'README.txt') + ($runtime | Split-Path -Leaf)) {
+foreach ($file in @('RB4.exe', 'Rock Band 4 Launcher.exe', 'gxnova.dll', 'LICENSE.txt', 'README.txt') + ($runtime | Split-Path -Leaf)) {
     $path = Join-Path $Out $file
     if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $dist -Force }
 }
@@ -345,11 +406,18 @@ if (Test-Path -LiteralPath (Join-Path $Out 'forgetool\ForgeTool.exe')) {
     }
 }
 # The zip with '/' between folders (Compress-Archive of Windows PowerShell 5.1 writes '\', which the launcher's
-# updater would not take): .NET's ZipFile, the files at the archive's top.
+# updater would not take): 7-Zip when it is installed (the same format, 5 MB smaller, a minute or two), else .NET's
+# ZipFile. The files are at the archive's top.
 $zip = Join-Path $Releases "$name.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($dist, $zip)
+$SevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+if ((Test-Path -LiteralPath $SevenZip) -and (Run $AllLog $SevenZip @('a', '-tzip', '-mm=Deflate', '-mx=9', '-bso0', '-bsp0', $zip, "$dist\*")) -ne 0) {
+    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue  # made below instead
+}
+if (-not (Test-Path -LiteralPath $zip)) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($dist, $zip)
+}
 Say "release written to $dist (and $name.zip)" 'Green'
 
 Finish 0 "Rock Band 4 PC $version is built: ..\Releases\$name to play, ..\Releases\$name.zip to share"

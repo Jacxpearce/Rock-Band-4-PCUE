@@ -1,6 +1,8 @@
 // The player's side of playing through Steam: finds the friend who hosts, and gives this PC the server's
 // ports, as if the server ran here. Only this PC can reach them.
 //     steam_join [the host's SteamID64] [--listen=<another address of this PC>]
+//         [--find=<seconds>] [--until-input-closes]
+// With --find it ends when nobody hosts for that long, and when the connection does.
 #include <algorithm>
 #include <iostream>
 #include <memory>
@@ -10,6 +12,8 @@
 namespace {
 
 const char* g_listen = "127.0.0.1";
+bool g_none_chosen = false;
+std::vector<uint64_t> g_asked; // the friends the launcher asks about now; empty: it does not
 constexpr const char* kQuitEvent = "Local\\rb4pc_steam_join_quit"; // client/play.ps1 sets it after the game
 
 class JoinTunnel final : public Tunnel {
@@ -127,16 +131,25 @@ uint64_t Choose(const Steam& steam, const std::vector<uint64_t>& hosts) {
     if (hosts.size() == 1) {
         return hosts.front();
     }
-    if (Hidden()) { // no window to type in: a box for each of them
-        for (const uint64_t host : hosts) {
-            const std::string question = "More than one friend is hosting. Join " + steam.NameOf(host) + "?";
-            wchar_t text[512]{};
-            MultiByteToWideChar(CP_UTF8, 0, question.c_str(), -1, text, 511);
-            if (MessageBoxW(nullptr, text, L"Rock Band 4 online", MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) == IDYES) {
-                return host;
+    if (Hidden()) { // no window to type in: the launcher asks, and Choose is called again until there is an answer
+        if (g_asked != hosts) {
+            g_asked = hosts;
+            std::vector<std::pair<uint64_t, std::string>> choices;
+            for (const uint64_t host : hosts) {
+                choices.emplace_back(host, steam.NameOf(host));
             }
+            AskLauncher("More than one friend is online. Who do you want to play with?", choices);
+            return 0;
+        }
+        const auto answer = TakeAnswer();
+        if (!answer) {
+            return 0;
+        }
+        if (std::find(hosts.begin(), hosts.end(), *answer) != hosts.end()) {
+            return *answer;
         }
         Say("No friend was chosen.");
+        g_none_chosen = true;
         g_quit = true;
         return 0;
     }
@@ -157,9 +170,14 @@ uint64_t Choose(const Steam& steam, const std::vector<uint64_t>& hosts) {
 int main(int count, char** args) {
     PrepareProgram();
     uint64_t wanted = 0;
+    int find = 0;
     for (int i = 1; i < count; ++i) {
         if (std::string_view{args[i]}.starts_with("--listen=")) {
             g_listen = args[i] + 9;
+        } else if (std::string_view{args[i]}.starts_with("--find=")) {
+            find = std::atoi(args[i] + 7);
+        } else if (std::string_view{args[i]} == "--until-input-closes") {
+            QuitWithInput();
         } else {
             wanted = std::strtoull(args[i], nullptr, 10);
         }
@@ -176,6 +194,7 @@ int main(int count, char** args) {
     uint32_t connection = 0;
     uint64_t host = 0;
     bool open = false;
+    bool lost = false;
     Clock::time_point look_at{};
     Clock::time_point hint_at{};
     Poller poller;
@@ -185,22 +204,31 @@ int main(int count, char** args) {
         connection = 0;
         open = false;
         look_at = hint_at = Clock::now() + std::chrono::seconds{3};
+        lost = true;
     };
     Say("Looking for a Steam friend who is hosting...");
     hint_at = Clock::now() + std::chrono::seconds{20};
+    const Clock::time_point give_up = Clock::now() + std::chrono::seconds{find};
     while (!g_quit && WaitForSingleObject(quit, 0) != WAIT_OBJECT_0) {
         const auto now = Clock::now();
+        if (find && !connection && g_asked.empty() && (lost || now >= give_up)) {
+            return kGoOn;
+        }
         if (!connection && now >= look_at) {
             look_at = now + std::chrono::seconds{1};
             const std::vector<uint64_t> hosts = wanted ? std::vector{wanted} : Hosts(*steam);
+            if (hosts.size() < 2 && !std::exchange(g_asked, {}).empty()) {
+                AskLauncher("", {}); // nothing to choose any more
+            }
             if (!hosts.empty() && (host = Choose(*steam, hosts))) {
+                g_asked.clear();
                 Say("Connecting to " + steam->NameOf(host) + "...");
                 connection = steam->Connect(host);
                 if (!connection) {
                     Say("Steam did not start the connection. Trying again in 10 seconds.");
                     look_at = now + std::chrono::seconds{10};
                 }
-            } else if (now >= hint_at) {
+            } else if (g_asked.empty() && now >= hint_at) {
                 hint_at = now + std::chrono::seconds{30};
                 Say("Nobody found yet. You and the host must be friends in Steam, both signed in to it, and "
                     "they must be hosting through Steam.");
@@ -229,7 +257,11 @@ int main(int count, char** args) {
         tunnel->Work(poller);
         if (tunnel->Broken()) {
             steam->Close(connection, "The two sides do not understand each other.");
-            drop("The host's version is another one. Get a new package from them.");
+            drop(find ? "They have another version of Rock Band 4 PC. Everyone needs the same one."
+                      : "The host's version is another one. Get a new package from them.");
+            if (find) {
+                return kNotThem;
+            }
         } else if (!open && tunnel->Greeted()) {
             if (const auto taken = tunnel->OpenPorts()) {
                 steam->Close(connection, "They could not open the ports on their PC.");
@@ -237,11 +269,12 @@ int main(int count, char** args) {
                             ". If it is an RB4PC Online server, close its window and start this again.");
             }
             open = true;
-            Say("Connected to " + steam->NameOf(host) + " through Steam. Keep this window open while you play.");
+            Notice("You are online with " + steam->NameOf(host) + ".");
+            Say("Connected to " + steam->NameOf(host) + " through Steam." + (Hidden() ? "" : " Keep this window open while you play."));
         }
     }
     if (connection) {
         steam->Close(connection, "They left.");
     }
-    return 0;
+    return g_none_chosen ? kNotThem : 0;
 }

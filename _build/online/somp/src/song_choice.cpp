@@ -12,7 +12,6 @@ namespace Somp {
 namespace {
 
 constexpr size_t kMinPlayers = 2;   // the game has no session for one player alone
-constexpr uint64_t kSongsEach = 1;  // that a player picks for the setlist
 constexpr size_t kMaxSongName = 255;
 const std::vector<uint32_t> kDifficulties{0, 1, 2, 3};
 
@@ -153,13 +152,28 @@ void Room::OnOpenLibrary(std::string_view request, MemberEntry& member) {
              PlayerField(member.peer) + ",\"reason\":" + JsonString(refusal));
         return;
     }
+    // After a song of a show, whichever way the leader's game asks: the results have "next" and "library".
+    if (show.on && In(Stage::InGame)) {
+        ++show.played;
+        show.score += song.won ? song.score : 0;
+        if (show.played >= show.songs) {
+            BackToGreenRoom(member.join.user, GreenRoomReason::None);
+            return;
+        }
+    }
     Enter(Stage::SongLibrary);
     SendToBand(answer, ContinueToLibraryResponse{
                            .user = member.join.user, .done = true, .common_songs = shared});
     SendSetlist(); // after the answer, on which each game empties its setlist
     Emit("library", session,
          PlayerField(member.peer) + Number("players", Band().size()) +
-             Number("shared_songs", shared.size()));
+             Number("shared_songs", shared.size()) + Number("songs_each", SongsEach()));
+    if (first) {
+        StartShow();
+    }
+    if (show.on) {
+        AskShowSongs();
+    }
 }
 
 void Room::OnReturnToGreenRoom(MemberEntry& member) {
@@ -172,6 +186,9 @@ void Room::OnReturnToGreenRoom(MemberEntry& member) {
 }
 
 void Room::BackToGreenRoom(const Guid& who, GreenRoomReason reason) {
+    if (show.on) {
+        EndShow();
+    }
     Enter(Stage::GreenRoom);
     SendToBand("ReturnToGreenRoom_Response",
                ReturnToGreenRoomResponse{.user = who, .done = true, .reason = reason});
@@ -208,8 +225,8 @@ void Room::Enter(Stage stage) {
 void Room::Proceed() {
     const auto players = Band();
     if (In(Stage::SongLibrary)) {
-        if (setlist.empty() || !std::all_of(players.begin(), players.end(), [](const auto* p) {
-                return p->confirmed && p->loaded == Loaded::Yes;
+        if (setlist.empty() || !std::all_of(players.begin(), players.end(), [&](const auto* p) {
+                return (p->confirmed || show.on) && p->loaded == Loaded::Yes;
             })) {
             return;
         }
@@ -255,6 +272,10 @@ void Room::PlayerGone(const std::string& account) {
                                                             .removed = removed,
                                                             .by_leaving = removed});
         removed ? NewSetlist() : SendSetlist();
+        if (removed && show.on) {
+            AskShowSongs(); // the one who left led the band: the song was in their name
+            return;
+        }
     } else {
         for (const MemberEntry* member : Band()) {
             SendFreeParts(*member);
@@ -264,6 +285,12 @@ void Room::PlayerGone(const std::string& account) {
 }
 
 // The setlist.
+
+// That a player picks: the session's "Setlist length", whose choices are in server/api.mjs.
+uint64_t Room::SongsEach() const {
+    const uint32_t length = band.state.options.setlist_length;
+    return !show.on && length <= 2 ? length + 1 : 1;
+}
 
 uint64_t Room::PickedBy(const MemberEntry& member) const {
     return static_cast<uint64_t>(std::count_if(setlist.begin(), setlist.end(), [&](const auto& s) {
@@ -282,17 +309,18 @@ void Room::NewSetlist() {
 
 void Room::SendSetlist() {
     const auto players = Band();
+    const uint64_t each = SongsEach();
     SetlistChanged message{.setlist = setlist_number,
                            .songs = setlist,
-                           .wanted = players.size() * kSongsEach};
+                           .wanted = show.on ? each : players.size() * each};
     for (const MemberEntry* player : players) {
-        const uint64_t picked = PickedBy(*player);
+        const uint64_t picked = show.on ? setlist.size() : PickedBy(*player);
         message.slots[PlayerOf(*player)->slot] = {
             .loaded = player->loaded,
             .confirmed = player->confirmed,
             .picked = picked,
-            .allowed = kSongsEach,
-            .can_pick = !player->confirmed && picked < kSongsEach,
+            .allowed = each,
+            .can_pick = !show.on && !player->confirmed && picked < each,
         };
     }
     SendToBand("SetlistChanged", message);
@@ -305,6 +333,7 @@ void Room::OnSongSelection(const LibrarySetSongSelection& message, MemberEntry& 
     const auto last = std::find_if(setlist.rbegin(), setlist.rend(), mine);
     const char* refusal =
         !In(Stage::SongLibrary)                      ? "the band is not choosing songs"
+        : show.on                                    ? "the band votes in a show"
         : member.confirmed                           ? "this player has confirmed"
         : removes                                    ? (last == setlist.rend() ? "nothing to remove"
                                                                                : nullptr)
@@ -312,7 +341,7 @@ void Room::OnSongSelection(const LibrarySetSongSelection& message, MemberEntry& 
         : !std::binary_search(shared.begin(), shared.end(), message.song)
             ? "not every player has it"
         : std::any_of(setlist.begin(), setlist.end(), same) ? "it is in the setlist"
-        : PickedBy(member) >= kSongsEach             ? "this player has picked enough"
+        : PickedBy(member) >= SongsEach()            ? "this player has picked enough"
                                                      : nullptr;
     const std::string fields = PlayerField(member.peer) + TextField("song", message.name) +
                                Number("id", message.song);
@@ -372,6 +401,11 @@ void Room::OnCannotLoad(uint32_t song, MemberEntry& member) {
     setlist.erase(at);
     SendToBand("UpdateLibrarySongs",
                UpdateLibrarySongs{.common_songs = shared, .failed_to_load = true});
+    if (show.on) {
+        NewSetlist();
+        AskShowSongs();
+        return;
+    }
     LibraryUnreadyNotification unready;
     for (MemberEntry* player : Band()) {
         if (player->confirmed && player->join.account == account) {

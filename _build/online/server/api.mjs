@@ -38,7 +38,7 @@ const SETTINGS_INFO = [{
   ],
 }, {
   // Without these six the game shows their rows without a text. They offer what this server does, and nothing
-  // else: it does not act on a choice here. A value of 0 is what the game sends unless the player chooses.
+  // else: of the choices here it acts on the setlist's length. A value of 0 is what the game sends unless the player chooses.
   setting_name: 'objective',
   title: 'Objective',
   description: 'What the band plays for',
@@ -49,7 +49,7 @@ const SETTINGS_INFO = [{
   title: 'Who picks',
   description: 'Who picks the songs',
   has_threshold: false,
-  values: [choice(0, 'Everyone', 'Every player picks a song')],
+  values: [choice(0, 'Everyone', 'Every player picks songs')],
 }, {
   setting_name: 'setlist_order',
   title: 'Song order',
@@ -61,7 +61,12 @@ const SETTINGS_INFO = [{
   title: 'Setlist length',
   description: 'How many songs are in a setlist',
   has_threshold: false,
-  values: [choice(0, 'One each', 'One song for each player')],
+  // The game knows three (short, long, epic); how many songs these are is ours (somp/src/song_choice.cpp).
+  values: [
+    choice(0, 'One each', 'One song for each player'),
+    choice(1, 'Two each', 'Two songs for each player'),
+    choice(2, 'Three each', 'Three songs for each player'),
+  ],
 }, {
   setting_name: 'gameplay_mods', // the row with the checkbox. The games act on it themselves
   title: 'Modifiers',
@@ -121,6 +126,31 @@ const whole = (value, otherwise) => (Number.isInteger(value) ? value : otherwise
 const readSettings = (params, otherwise = {}) =>
   Object.fromEntries(SETTINGS.map((name) => [name, whole(params[name], otherwise[name] ?? 0)]));
 
+// XP. The game shows it and counts nothing itself: how much a song gives, and what a level takes, was Harmonix's
+// servers' own and is not known. These are ours: about a level for a good song at first, more songs later.
+const MAX_LEVEL = 100;
+const levelStart = (level) => (level - 1) * 500 + (level - 1) * (level - 2) * 25; // 500 to level 2, then 50 more each
+const DIFFICULTY_SHARE = [0.4, 0.6, 0.8, 1]; // easy to expert
+const BAND = 6; // an instrument, in the game's numbers
+const FULL_COMBO_XP = 150;
+const FIRST_TIME_XP = 100;
+const number = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0);
+
+export function levelOf(xp) {
+  let level = 1;
+  while (level < MAX_LEVEL && xp >= levelStart(level + 1)) {
+    level += 1;
+  }
+  return { player_level: level, player_level_min: levelStart(level), player_level_max: levelStart(level + 1),
+    max_level: MAX_LEVEL };
+}
+
+export function songXp(score) {
+  const share = DIFFICULTY_SHARE[number(score.difficulty)] ?? 1;
+  const stars = Math.min(Math.max(number(score.stars), 0), 6); // 6: gold
+  return { base: Math.round((50 + 75 * stars) * share), fullCombo: score.full_combo ? FULL_COMBO_XP : 0 };
+}
+
 export class Api {
   constructor({ db, log, config, somp, identity }) {
     Object.assign(this, { db, log, config, somp, identity });
@@ -142,6 +172,11 @@ export class Api {
       ['somp/invite_players', { run: (p, me) => this.#invite(p, me) }],
       ['somp/cancel_invites', { run: (p, me) => this.#cancelInvites(p, me) }],
       ['somp/get_invite_status', { run: (p, me) => this.#inviteStatus(me) }],
+      // The songs that a player has. Nothing here uses them, but the game makes the whole list again and sends it every
+      // 10 seconds until it is taken, and stands still for a third of a second each time.
+      ['leaderboards/player/update_songs', { run: () => success() }],
+      ['leaderboards/scores/submit', { run: (p, me) => this.#submitScores(p, me) }],
+      ['wars/player/profile/mine', { run: (p, me) => this.#profile(me) }],
     ]);
     this.http = serveHttp({
       area: 'api', log, host: config.bind, port: config.apiPort, maxBody: 4 * 1024 * 1024,
@@ -158,7 +193,9 @@ export class Api {
   }
 
   // A player who joins through Steam brings their own name and password (client/join-steam.ps1). steam_host lets
-  // in only Steam friends of whoever hosts, so the account is made here, as a friend of the host's.
+  // in only Steam friends of whoever hosts, so the account is made here, as a friend of the host's. A name from before
+  // with another password (their game installed again, an old invitation) is theirs too, unless it is the host's own or
+  // is playing now: among friends, a name to keep matters more than who had it first.
   async #join(body) {
     let wanted = null;
     try {
@@ -168,20 +205,26 @@ export class Api {
     if (typeof name !== 'string' || typeof password !== 'string' || password.length < 16 || password.length > 100) {
       return { status: 400, json: {} };
     }
-    if (this.db.account(name)) {
-      const known = await this.db.checkPassword(name, password);
-      return { json: { result: known ? 'ok' : 'taken' }, note: { online_id: name } };
-    }
-    const { account, error } = await this.db.createAccount(name, password);
-    if (error) {
-      return { json: { result: error }, note: { reason: error } };
-    }
     const host = existsSync(HOST) && this.db.account(readFileSync(HOST, 'utf8').trim());
-    if (host) {
+    let account = this.db.account(name);
+    const known = Boolean(account);
+    if (known && !await this.db.checkPassword(name, password)) {
+      if (account.id === host?.id || this.identity.isOnline(account.id)) {
+        return { json: { result: 'taken' }, note: { online_id: name } };
+      }
+      await this.db.setPassword(account.id, password);
+    } else if (!known) {
+      const made = await this.db.createAccount(name, password);
+      if (made.error) {
+        return { json: { result: made.error }, note: { reason: made.error } };
+      }
+      account = made.account;
+    }
+    if (host && host.id !== account.id) {
       this.db.addFriend(host.id, account.id);
       this.db.addFriend(account.id, host.id);
     }
-    return { json: { result: 'ok' }, note: { online_id: name, made: true } };
+    return { json: { result: 'ok' }, note: { online_id: name, made: !known } };
   }
 
   async #handle({ method, path, body, fromSteam }) {
@@ -267,6 +310,59 @@ export class Api {
     return this.db.extendToken('api', sid, SESSION_SECONDS)
       ? success({ seconds_until_expiration: REFRESH_SECONDS })
       : failure('unknown session', Result.SignInAgain);
+  }
+
+  // The player's level, asked for once after the sign-in.
+  #profile(me) {
+    const xp = this.db.xp(me.id);
+    return success({ profile: { xp, ...levelOf(xp), invites_received: 0 } }, { xp });
+  }
+
+  // The scores of a song just played. The game takes the XP and the level it shows from the answer (40cba829).
+  #submitScores({ scores }, me) {
+    if (!Array.isArray(scores)) {
+      return failure('no scores');
+    }
+    let given = 0;
+    // Each score is in the list twice, for its instrument and for the band. The game leaves the band's out of the answer.
+    const own = scores.filter((s) => s && typeof s === 'object' && number(s.instrument) !== BAND);
+    // One player of a game is signed in here, so another player's scores give nothing. And one song counts once.
+    const mine = own.filter((s) => String(s.platform_uid) === String((own.find((o) => String(o.platform_uid) === String(me.id)) ?? own[0]).platform_uid))
+      .filter((s, i, all) => all.findIndex((o) => number(o.song_id) === number(s.song_id)) === i).slice(0, 16);
+    const results = mine.map((score) => {
+      const songId = number(score.song_id);
+      const instrument = number(score.instrument);
+      const { base, fullCombo } = score.cheated ? { base: 0, fullCombo: 0 } : songXp(score);
+      const first = base && this.db.play(me.id, songId, instrument) ? FIRST_TIME_XP : 0;
+      const earned = base + fullCombo + first;
+      given += earned;
+      const xp = this.db.addXp(me.id, earned);
+      const line = (text, amount) => ({ text, value: `+${amount} XP`, popup_text: `${text} +${amount} XP` });
+      return {
+        platform_uid: String(score.platform_uid),
+        instrument,
+        song_id: songId,
+        success: true,
+        clan: {},
+        skill: 0,
+        ...levelOf(xp),
+        earned_xp: earned,
+        base_xp: base,
+        fc_bonus_xp: fullCombo,
+        first_time_play_bonus_xp: first,
+        clan_event_xp: 0,
+        num_clan_event_song_plays: 0,
+        missions_completed: 0,
+        new_spotlight_high_score: false,
+        multipliers: [],
+        xp_breakdown: [
+          line('Song', base), ...(fullCombo ? [line('Full Combo', fullCombo)] : []),
+          ...(first ? [line('First Time', first)] : []),
+        ],
+        xp_total: { text: 'Total', value: `+${earned} XP` },
+      };
+    });
+    return success({ score_results: results }, { scores: scores.length, xp: given });
   }
 
   // The online menu.

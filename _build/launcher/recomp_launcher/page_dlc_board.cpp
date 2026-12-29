@@ -223,7 +223,7 @@ void App::OfficialDlcBoard(const ImRect& window) {
   if (install.state == DlcInstall::State::kRunning) {
     char text[512];
     std::snprintf(text, sizeof(text), t_.dlc_pkg_installing, int(install.index + 1), int(install.count),
-                  install.current.c_str(), install.total ? int(install.done * 100 / install.total) : 0);
+                  install.total ? int(install.done * 100 / install.total) : 0, install.current.c_str());
     install_line = text;
   } else if (dlc_search_.valid()) {
     install_line = t_.dlc_pkg_reading;
@@ -406,22 +406,7 @@ void App::OfficialDlcBoard(const ImRect& window) {
                                          t_.dlc_change_sources, can);
       if (can) nav.push_back({ImGui::GetItemID(), ImGui::GetItemID()});
       if (state.pressed) {
-        source_choices_.clear();
-        source_choice_text_.clear();
-        if (dlc_installed_) {
-          for (const InstalledDlc& d : *dlc_installed_) {
-            const std::filesystem::path relative(std::u8string(d.folder.begin(), d.folder.end()));
-            source_choices_.push_back({d.display_name,
-                                       (d.on ? DlcFolder(exe_dir_) : DisabledDlcFolder(exe_dir_)) / relative,
-                                       Utf8Path(relative.filename())});
-          }
-        }
-        if (dlc_library_) {
-          for (const LibraryDlc& d : dlc_library_->packages) source_choices_.push_back({d.display_name, d.path, {}});
-        }
-        std::sort(source_choices_.begin(), source_choices_.end(),
-                  [](const SourceChoice& a, const SourceChoice& b) { return a.name < b.name; });
-        dlc_sources_dialog_ = true;
+        OpenDlcSourcesDialog();
       }
       char count[64];
       std::snprintf(count, sizeof(count), total == 1 ? t_.dlc_count_one : t_.dlc_count, int(total));

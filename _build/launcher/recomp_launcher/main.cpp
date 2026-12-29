@@ -501,6 +501,7 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
 
   App app(std::move(settings), language);
   app.SetWindow(window);
+  bool fullscreen_setting = app.settings().o.ui_fullscreen;
   // The window's size for the next time, in pixels at 100 % scaling, and every setting: before the game starts
   // and when the launcher closes.
   auto save = [&] {
@@ -553,7 +554,8 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
       LogGamepads("after GameInput's installer");
     }
     // Play: the game starts, and the launcher stays.
-    if (app.result() == App::Result::kPlay && app.RefusePlayWithoutSetup()) {
+    if (app.result() == App::Result::kPlay &&
+        (app.RefusePlayWithoutSetup() || app.RefusePlayWhileSongs() || app.RefusePlayUntilOnline())) {
       continue;
     }
     if (app.result() == App::Result::kPlay) {
@@ -583,7 +585,13 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
       app.BackupSavesBeforePlay();
       launcher::Log("Play: starting %s%s", launcher::LogText(exe.wstring()).c_str(),
                     launcher::LogText(game_arguments).c_str());
-      if (found && game.Start(exe, launcher::GameCommandLine(exe) + game_arguments)) {
+      // Online (the Online tab's switch): for the game only, taken back once it is started.
+      const std::filesystem::path online = app.OnlineUserFolder();
+      if (!online.empty()) launcher::Log("Play: online");
+      SetEnvironmentVariableW(L"RB4_USER_DIR", online.empty() ? nullptr : online.c_str());
+      const bool started = found && game.Start(exe, launcher::GameCommandLine(exe) + game_arguments);
+      SetEnvironmentVariableW(L"RB4_USER_DIR", nullptr);
+      if (started) {
         launcher::Log("the game runs (process %u)", game.id());
         game_started_at = SDL_GetTicks();
         app.GameStarted();
@@ -664,8 +672,12 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
       }
     }
 
+    // A window for choosing files or a folder is open over the launcher's, which cannot be used until it closes. The mouse
+    // is that window's, so nothing would wake the launcher: at its few frames a second when idle, a screen with G-Sync
+    // follows it down, and the mouse crawls. So it draws all the while.
+    const bool choosing = IsWindowEnabled(hwnd) == FALSE;
     // Nothing changed for a while: wait for input instead of drawing the same frame.
-    const bool idle = idle_frames > 30 && !app.Busy() && !GamepadHeld();
+    const bool idle = idle_frames > 30 && !choosing && !app.Busy() && !GamepadHeld();
     const uint64_t still = app.Progressing() ? 33 : 250;  // between two frames while idle, in ms
     if (idle) {
       SDL_WaitEventTimeout(nullptr, int(still));
@@ -728,7 +740,7 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
         launcher::Log("fullscreen %s", fullscreen ? "on" : "off");
         SDL_SetWindowFullscreen(window, fullscreen);
         if (!SteamWantsFullscreen()) {
-          app.settings().o.ui_fullscreen = fullscreen;
+          app.settings().o.ui_fullscreen = fullscreen_setting = fullscreen;
           save();
         }
         continue;
@@ -737,6 +749,12 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
         continue;
       }
       ImGui_ImplSDL3_ProcessEvent(&event);
+    }
+    // Settings > General > Launcher window.
+    if (app.settings().o.ui_fullscreen != fullscreen_setting) {
+      fullscreen = fullscreen_setting = app.settings().o.ui_fullscreen;
+      launcher::Log("fullscreen %s, from the settings", fullscreen ? "on" : "off");
+      SDL_SetWindowFullscreen(window, fullscreen);
     }
     idle_frames = input ? 0 : idle_frames + 1;
     if (app.result() == App::Result::kQuit || app.result() == App::Result::kRestart) {
@@ -821,6 +839,7 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
     ui::gfx::BeginFrame(ui::col::kBackground);
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     ui::gfx::Present();
+    if (choosing) SDL_Delay(1);  // covered whole, Present may not wait for the screen
     last_drawn = SDL_GetTicks();
     // Drawing all the time for 10 s (more than 30 frames a second): which events kept it so.
     ++window_frames;
@@ -833,6 +852,7 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
           events += item;
         }
         std::string busy = app.BusyReasons();
+        if (choosing) busy += std::string(busy.empty() ? "" : ", ") + "a window for choosing files";
         launcher::Log("drawing all the time: %u frames in %.1f s; busy: %s; a controller held: %s; events (SDL type x "
                       "count): %s",
                       window_frames, double(last_drawn - window_start) / 1000.0, busy.empty() ? "no" : busy.c_str(),

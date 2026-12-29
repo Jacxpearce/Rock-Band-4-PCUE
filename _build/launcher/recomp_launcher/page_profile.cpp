@@ -293,10 +293,16 @@ int App::PlayerOf(const std::string& id) const {
 
 void App::ForgetPlayerProfile([[maybe_unused]] const std::string& id) {
 #ifdef GAME_PS4_TITLE_ID
-  const std::filesystem::path home = PlayerHome(exe_dir_, ProfileHome(id));
+  const std::string name = ProfileHome(id);
+  const std::filesystem::path home = PlayerHome(exe_dir_, name);
+  // user\home\1000 also has the Start menu's settings (start_menu.txt, visuals.txt), which are everyone's: they stay.
+  std::vector<std::filesystem::path> folders = {home};
+  if (name == "1000") folders = {home / L"savedata", home / L"trophy"};
   std::error_code ec;
-  if (std::filesystem::exists(home, ec) && !profiles::Recycle(home)) {
-    Log("profiles: the saves of the deleted %s stay in user\\home", id.c_str());
+  for (const std::filesystem::path& folder : folders) {
+    if (std::filesystem::exists(folder, ec) && !profiles::Recycle(folder)) {
+      Log("profiles: the saves of the deleted %s stay in user\\home", id.c_str());
+    }
   }
   if (settings_.o.first_saves_profile == id) settings_.o.first_saves_profile = "-";
   Changed();  // FitPlayerProfiles takes it from its player

@@ -3,7 +3,8 @@
 # player.json has the account and the server's address.
 param(
     [string]$Folder,
-    [string]$Server,     # another address than player.json's
+    [string]$Server,     # this PC's own server, started by host.mjs
+    [string]$OnlineId,   # another name than player.json's, for the friend who is joined
     [switch]$NoStart     # only prepare the folder; asks nothing
 )
 $ErrorActionPreference = 'Stop'
@@ -20,7 +21,9 @@ $GameHosts = 'rb-rivals-prod-p16.hmxservices.com', 'rb-rivals-dev.hmxservices.co
 # Run by the launcher, without a window: what is said goes to its Online tab, what is asked gets a box of its own, and
 # its Stop button makes this file.
 $Hidden = $env:RB4_ONLINE_HIDDEN -eq '1'
-$StopFile = Join-Path $Game 'userdata\online\stop'
+$Online = Join-Path $Game 'userdata\online' # up to 1.2.6, and until the launcher has moved it
+if (-not (Test-Path -LiteralPath $Online)) { $Online = Join-Path $Game 'user\online' }
+$StopFile = Join-Path $Online 'stop'
 if ($Hidden) { . (Join-Path $PSScriptRoot 'ask.ps1') }
 # Before the game runs: stopped, or the launcher closed, which leaves nobody to see this wait.
 function Test-Stop {
@@ -81,18 +84,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $user 'users.json'))) {
         if (-not (Test-Path -LiteralPath (Join-Path $base $name))) { Stop-With 'Start the normal game once from Rock Band 4 Launcher, close it, then start this again.' }
     }
     New-Item -ItemType Directory -Force $user | Out-Null
-    foreach ($name in 'home', 'cache', 'input_config', 'keys.json', 'config.json', 'users.json') {
+    foreach ($name in 'cache', 'input_config', 'keys.json', 'config.json', 'users.json') {
         $from = Join-Path $base $name
         if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination $user -Recurse -Force }
-    }
-}
-
-# A profile the launcher made since: its saves (user\home\<profile>) as they are now, once.
-$homes = Join-Path $Game 'user\home'
-if (Test-Path -LiteralPath $homes) {
-    foreach ($from in Get-ChildItem -LiteralPath $homes -Directory) {
-        $to = Join-Path (Join-Path $user 'home') $from.Name
-        if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $from.FullName -Destination $to -Recurse -Force }
     }
 }
 
@@ -110,7 +104,8 @@ if ($player.steam -and -not $NoStart) {
         Start-Sleep 1
     }
 }
-while (-not $NoStart -and -not (Test-Server $player.server)) {
+# This PC's own server ($Server) has answered client/host.mjs just before: not asked again.
+while (-not $NoStart -and -not $Server -and -not (Test-Server $player.server)) {
     Test-Stop
     if ($Hidden) {
         if (Ask-YesNo ("The server at $($player.server) does not answer. Check that your friend is hosting (their launcher's Online tab), " +
@@ -156,12 +151,13 @@ Write-Json $configFile $config
 # The emulator signs in with what is in this file, so the password is in it as plain text.
 $usersFile = Join-Path $user 'users.json'
 $users = Read-Json $usersFile
+if (-not $OnlineId) { $OnlineId = $player.online_id }
 foreach ($entry in $users.Users.user) {
     $first = $entry.player_index -eq 1
     Set-Value $entry 'shadnet_enabled' $first
     if ($first) {
-        Set-Value $entry 'user_name' $player.online_id
-        Set-Value $entry 'shadnet_npid' $player.online_id
+        Set-Value $entry 'user_name' $OnlineId
+        Set-Value $entry 'shadnet_npid' $OnlineId
         Set-Value $entry 'shadnet_password' $player.password
     }
 }
@@ -176,11 +172,15 @@ Write-Host "Starting Rock Band 4 as $($player.online_id). This can take a minute
 $env:RB4_USER_DIR = $user # RB4.exe takes this folder in place of its own user\
 $process = Start-Process -FilePath $exe -WorkingDirectory $Game -PassThru
 if ($process.WaitForExit(20000)) {
-    Stop-With "The game closed again. Its logs are in $(Join-Path $Folder 'logs')."
+    Stop-With "The game closed again. Its logs are in $(Join-Path $Game 'logs')."
 }
 if ($Hidden) {
     # Everything ends with the game. Stopped before that, the game stays open, without its connection.
-    while (-not $process.WaitForExit(1000)) { if (Test-Path -LiteralPath $StopFile) { break } }
+    while (-not $process.WaitForExit(1000)) {
+        if (Test-Path -LiteralPath $StopFile) { break }
+        # Hosting ends with the launcher too (host.mjs).
+        if ($Server -and $env:RB4_LAUNCHER_PID -and -not (Get-Process -Id $env:RB4_LAUNCHER_PID -ErrorAction SilentlyContinue)) { break }
+    }
     Stop-Steam
     Write-Host 'Online play has ended.'
     exit 0

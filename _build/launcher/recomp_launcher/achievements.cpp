@@ -196,7 +196,9 @@ std::vector<TrophyNode> ReadTrophyNodes(const std::filesystem::path& path) {
   return nodes;
 }
 
-// The game's user folder, as RB4Native.exe chooses it (src/common/path_util.cpp, Rb4UserDir): user\ next to it when
+}  // namespace
+
+// The game's user folder, as RB4.exe chooses it (src/common/path_util.cpp, Rb4UserDir): user\ next to it when
 // that is there; else %APPDATA%\RB4Recomp when an earlier version (0.1.4 to 0.1.7, which made no user\) put the
 // player's data there; else user\, which the game makes at its first run.
 std::filesystem::path PortUserFolder(const std::filesystem::path& exe_dir) {
@@ -214,6 +216,8 @@ std::filesystem::path PortUserFolder(const std::filesystem::path& exe_dir) {
 #endif
   return portable;
 }
+
+namespace {
 
 // The trophy folder with a list in it (one per NP communication ID; the game has one).
 std::filesystem::path TrophyFolder(const std::filesystem::path& exe_dir) {

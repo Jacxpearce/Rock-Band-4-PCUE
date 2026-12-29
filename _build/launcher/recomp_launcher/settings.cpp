@@ -118,6 +118,13 @@ void ResetGraphics(Options& o) {
   ResetToggles(o, {game::ToggleGroup::kUpscaling, game::ToggleGroup::kQuality});
 }
 
+void ResetStageKit(Options& o) {
+  ResetToggles(o, {game::ToggleGroup::kStageKit});
+  for (std::string Options::* text : {&Options::stage_kit_address, &Options::wled_address, &Options::wled_leds, &Options::wled_colors}) {
+    (o.*text).clear();
+  }
+}
+
 void ResetEffects(Options& o) { ResetToggles(o, {game::ToggleGroup::kScreenEffects}); }
 
 void ResetGame(Options& o) {
@@ -125,6 +132,11 @@ void ResetGame(Options& o) {
   o.launcher_language = defaults.launcher_language;
   o.language = SystemGameLanguage();
   ResetToggles(o, {game::ToggleGroup::kStart, game::ToggleGroup::kGame});
+#ifdef GAME_PS4_TITLE_ID
+  // Its audio rows are under General.
+  o.audio_device = defaults.audio_device;
+  o.audio_exclusive = defaults.audio_exclusive;
+#endif
 }
 
 void ResetModsHighway(Options& o) {
@@ -561,6 +573,8 @@ static constexpr const char* kSharedKeys[4][int(Bind::kCount)] = {
 };
 #endif
 
+int CymbalKeysOf(const Options& o) { return o.binds_instrument >= 3 ? o.binds_instrument - 2 : 0; }
+
 void ResetKeyboard(Options& o) {
   for (int i = 0; i < int(Bind::kCount); ++i) {
     o.binds[i] = DefaultKeys(i);
@@ -568,6 +582,7 @@ void ResetKeyboard(Options& o) {
     if (o.binds_instrument >= 3) o.binds[i] = kSharedKeys[o.binds_instrument - 3][i];
 #endif
   }
+  o.cymbal_keys[size_t(CymbalKeysOf(o))] = {};
   o.keyboard_tap = false;
   o.gh3_keyboard = true;
   o.mnk_mouse = false;
@@ -753,7 +768,11 @@ Options OptionsFromConfig(const Config& c, unsigned primary_dpi) {
     o.language = SystemGameLanguage();
   }
   for (size_t i = 0; i < game::kToggles.size(); ++i) {
-    o.toggles[i] = GetBool(c, game::kToggles[i].cvar, game::kToggles[i].default_value);
+    const std::string_view cvar = game::kToggles[i].cvar;
+    // 1.1.3 and before had it the other way round ("no box").
+    const bool fallback =
+        cvar == "rb4_lyrics_box" ? !GetBool(c, "rb4_lyrics_no_box", false) : game::kToggles[i].default_value;
+    o.toggles[i] = GetBool(c, game::kToggles[i].cvar, fallback);
   }
   // A row with several values: the value in the file, as text or as the same number ("100" and "100.0"); else its
   // default.
@@ -774,6 +793,10 @@ Options OptionsFromConfig(const Config& c, unsigned primary_dpi) {
   // Off where the game has no such row (game::kHasLowLatencyAudio), whatever an older launcher left in the file.
   o.audio_exclusive = game::kHasLowLatencyAudio && GetBool(c, "audio_wasapi_exclusive", false);
   o.debug_hotkeys = GetBool(c, "debug_hotkeys", false);
+  o.stage_kit_address = GetEscapedString(c, "rb4_stage_kit_address");
+  o.wled_address = GetEscapedString(c, "rb4_wled_address");
+  o.wled_leds = GetEscapedString(c, "rb4_wled_leds");
+  o.wled_colors = GetEscapedString(c, "rb4_wled_colors");
   o.audio_device = GetEscapedString(c, "audio_output_device");
   if (o.audio_device == "default") o.audio_device.clear();
   {
@@ -916,6 +939,18 @@ Options OptionsFromConfig(const Config& c, unsigned primary_dpi) {
 #endif
   o.gamepad_remap = GetString(c, "gamepad_remap");
   o.device_remap = GetEscapedString(c, "gamepad_device_remap");
+#ifdef GAME_PS4_TITLE_ID
+  // A controller playing guitar's own layout in a song.
+  o.strum_song_binds = GetEscapedString(c, "gamepad_strum_song_binds");
+  // The cymbals' own buttons and keys.
+  o.drum_song_binds = GetEscapedString(c, "gamepad_drum_song_binds");
+  for (int p = 0; p < 5; ++p) {
+    for (int i = 0; i < 3; ++i) {
+      o.cymbal_keys[size_t(p)][size_t(i)] =
+          GetString(c, (p ? "launcher_player" + std::to_string(p) + "_" : std::string()) + kCymbalKeyCvars[i]);
+    }
+  }
+#endif
   if (game::kHasGh3PadLayout) {
     o.song_binds = GetEscapedString(c, "gamepad_song_binds");
     o.strum_song_binds = GetEscapedString(c, "gamepad_strum_song_binds");
@@ -937,8 +972,13 @@ Options OptionsFromConfig(const Config& c, unsigned primary_dpi) {
   o.midi_player = std::clamp(GetInt(c, "midi_drums_player", 0), 0, 4);
   o.midi_device = GetEscapedString(c, "midi_drums_device");
   o.midi_min_velocity = std::clamp(GetInt(c, "midi_drums_min_velocity", 10), 1, 127);
+  o.midi_pad_velocity = GetEscapedString(c, "midi_drums_pad_velocity");
+  o.midi_crosstalk = std::clamp(GetInt(c, "midi_drums_crosstalk", 0), 0, 90);
   o.midi_notes = GetEscapedString(c, "midi_drums_notes");
-  o.midi_menu_notes = GetEscapedString(c, "midi_drums_menu_notes");
+  // Empty: never set, the default stays. "none": every one taken away.
+  if (const std::string notes = GetEscapedString(c, "midi_drums_menu_notes"); !notes.empty()) {
+    o.midi_menu_notes = notes == "none" ? "" : notes;
+  }
 #endif
   if (game::kHasMicrophones) {
     for (int i = 0; i < 2; ++i) {
@@ -990,6 +1030,7 @@ Options OptionsFromConfig(const Config& c, unsigned primary_dpi) {
   o.launcher_language = uint32_t(std::max(GetInt(c, "launcher_language", 0), 0));
   if (TextsLanguage(o.launcher_language) != o.launcher_language) o.launcher_language = 0;
   o.check_updates = GetBool(c, "launcher_check_updates", true);
+  o.online_play = GetBool(c, "launcher_online", false);
   o.beta_updates = GetBool(c, "launcher_beta_updates", false);
   o.save_backups = GetBool(c, "launcher_save_backups", true);
   o.save_backups_kept = std::clamp(int(GetInt(c, "launcher_save_backups_kept", 10)), 1, 50);
@@ -1711,6 +1752,11 @@ bool SaveOptions(const Settings& s) {
     f << choice.cvar << " = " << quote << value << quote << "\n";
   }
 #ifdef GAME_PS4_TITLE_ID
+  // Settings > Stage Kit.
+  f << "rb4_stage_kit_address = \"" << Escaped(o.stage_kit_address) << "\"\n";
+  f << "rb4_wled_address = \"" << Escaped(o.wled_address) << "\"\n";
+  f << "rb4_wled_leds = \"" << Escaped(o.wled_leds) << "\"\n";
+  f << "rb4_wled_colors = \"" << Escaped(o.wled_colors) << "\"\n";
   // The current profile's name: player 1's user name in the game (the port's launcher_mode.cpp).
   if (!s.profile_name.empty()) {
     f << "rb4_profile_name = \"" << Escaped(s.profile_name) << "\"\n";
@@ -1952,6 +1998,18 @@ bool SaveOptions(const Settings& s) {
   // standard layout.
   f << "gamepad_remap = \"" << o.gamepad_remap << "\"\n";
   f << "gamepad_device_remap = \"" << Escaped(o.device_remap) << "\"\n";
+#ifdef GAME_PS4_TITLE_ID
+  // A controller playing guitar: its layout in a song where it is not the menus' ("<GUID>:a=lb,lb=a").
+  f << "gamepad_strum_song_binds = \"" << Escaped(o.strum_song_binds) << "\"\n";
+  // A drummer's cymbals on buttons ("<GUID>:yellow_cymbal=lt,green_cymbal=rt") and keys of their own.
+  f << "gamepad_drum_song_binds = \"" << Escaped(o.drum_song_binds) << "\"\n";
+  for (int p = 0; p < 5; ++p) {
+    for (int i = 0; i < 3; ++i) {
+      if (p) f << "launcher_player" << p << "_";
+      f << kCymbalKeyCvars[i] << " = \"" << o.cymbal_keys[size_t(p)][size_t(i)] << "\"\n";
+    }
+  }
+#endif
   if (game::kHasGh3PadLayout) {
     // Each controller's buttons in a song on Guitar Hero III's layout ("<GUID>:orange=north,star=back|dpup").
     f << "gamepad_song_binds = \"" << Escaped(o.song_binds) << "\"\n";
@@ -1976,12 +2034,16 @@ bool SaveOptions(const Settings& s) {
        "# MIDI input's name (empty = every one), midi_drums_min_velocity the lightest hit that counts (1 to 127),\n"
        "# midi_drums_notes the notes given to a pad (\"38=Snare,49=Crash\"; Kick, Snare, HiTom, LowTom, FloorTom,\n"
        "# Hihat, Ride, Crash or None), midi_drums_menu_notes what a pad does in the menus (\"36=Cross,49=Up\"; Cross,\n"
-       "# Circle, Square, Triangle, L1, R1, Up, Down, Left, Right or Options).\n";
+       "# Circle, Square, Triangle, L1, R1, Up, Down, Left, Right or Options; none = nothing).\n"
+       "# midi_drums_pad_velocity: the lightest hit of single pads (\"Ride=45,Hihat=30\"); midi_drums_crosstalk: a hit\n"
+       "# softer than this percentage of one on another pad within 30 ms is left out (0 = none, up to 90).\n";
   f << "midi_drums_player = " << o.midi_player << "\n";
   f << "midi_drums_device = \"" << Escaped(o.midi_device) << "\"\n";
   f << "midi_drums_min_velocity = " << o.midi_min_velocity << "\n";
+  f << "midi_drums_pad_velocity = \"" << Escaped(o.midi_pad_velocity) << "\"\n";
+  f << "midi_drums_crosstalk = " << o.midi_crosstalk << "\n";
   f << "midi_drums_notes = \"" << Escaped(o.midi_notes) << "\"\n";
-  f << "midi_drums_menu_notes = \"" << Escaped(o.midi_menu_notes) << "\"\n";
+  f << "midi_drums_menu_notes = \"" << (o.midi_menu_notes.empty() ? "none" : Escaped(o.midi_menu_notes)) << "\"\n";
 #endif
   if (game::kHasMicrophones) {
     f << "# Singing: usb_microphone_1/2 are the recording devices of the game's two microphones (\"default\" = the\n"
@@ -2001,6 +2063,7 @@ bool SaveOptions(const Settings& s) {
   }
   f << "launcher_language = " << o.launcher_language << "\n";
   f << "launcher_check_updates = " << boolean(o.check_updates) << "\n";
+  f << "launcher_online = " << boolean(o.online_play) << "\n";
   f << "launcher_beta_updates = " << boolean(o.beta_updates) << "\n";
   f << "launcher_save_backups = " << boolean(o.save_backups) << "\n";
   f << "launcher_save_backups_kept = " << o.save_backups_kept << "\n";

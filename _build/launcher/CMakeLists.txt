@@ -55,7 +55,16 @@ set(SDL_VULKAN OFF CACHE BOOL "" FORCE)
 set(SDL_DISKAUDIO OFF CACHE BOOL "" FORCE)
 set(SDL_DUMMYAUDIO OFF CACHE BOOL "" FORCE)
 set(SDL_DUMMYVIDEO OFF CACHE BOOL "" FORCE)
+# GameInput 3's header for SDL, before the Windows SDK's, which is too old for SDL to read Xbox One guitars and drum kits
+# (PDP Riffmaster) with. SDL's own check for the header is in C, which this one refuses: it is answered here.
+set(GAMEINPUT_INCLUDE "${REXSDK_DIR}/thirdparty/gameinput/include")
+if(WIN32 AND EXISTS "${GAMEINPUT_INCLUDE}/GameInput.h")
+    set(HAVE_GAMEINPUT_H 1 CACHE INTERNAL "")
+endif()
 add_subdirectory("${REXSDK_DIR}/thirdparty/sdl3" sdl3 EXCLUDE_FROM_ALL)
+if(WIN32 AND TARGET SDL3-static AND EXISTS "${GAMEINPUT_INCLUDE}/GameInput.h")
+    target_include_directories(SDL3-static BEFORE PRIVATE "${GAMEINPUT_INCLUDE}")
+endif()
 if(NOT TARGET SDL3::SDL3)
     add_library(SDL3::SDL3 ALIAS SDL3-static)
 endif()
@@ -68,9 +77,3 @@ recomp_launcher_add(rb4_launcher
     SDK_DIR "${REXSDK_DIR}"
     INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/res")
 target_compile_definitions(rb4_launcher PRIVATE RECOMP_HAS_ICON)
-
-# RB4Native.exe: a small stand-in that starts RB4.exe (src/rb4native_stub.c), so that the launchers of releases up to
-# 0.7.2, whose updater wants a file of that name in a release, can update.
-add_executable(rb4native_stub WIN32 src/rb4native_stub.c)
-set_target_properties(rb4native_stub PROPERTIES OUTPUT_NAME "RB4Native")
-target_compile_definitions(rb4native_stub PRIVATE UNICODE _UNICODE)

@@ -1,4 +1,4 @@
-From 5ac1eac186112aa3ed5daa484b9a9ff6750853c8 Mon Sep 17 00:00:00 2001
+From d43cb1e94f7ef0198cc6b87f97fd1ed41ef80aa9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 12:59:11 -0600
 Subject: [PATCH] rb4native: a profile for each player: its name, and saves and
@@ -18,10 +18,10 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  5 files changed, 55 insertions(+), 21 deletions(-)
 
 diff --git a/src/rb4/launcher_mode.cpp b/src/rb4/launcher_mode.cpp
-index 7f684493..74e42783 100644
+index e0fde6f3..85118e4e 100644
 --- a/src/rb4/launcher_mode.cpp
 +++ b/src/rb4/launcher_mode.cpp
-@@ -392,10 +392,18 @@ void ApplyLauncherOptions() {
+@@ -569,10 +569,18 @@ void ApplyLauncherOptions() {
              EmulatorSettings.SetPlayers(players);
          }
      }
@@ -44,7 +44,7 @@ index 7f684493..74e42783 100644
          std::string name;
          for (size_t i = 0; i < raw->size(); ++i) {
              const char c = (*raw)[i];
-@@ -413,20 +421,23 @@ void ApplyLauncherOptions() {
+@@ -590,20 +598,23 @@ void ApplyLauncherOptions() {
              }
              name.resize(cut);
          }
@@ -143,7 +143,7 @@ index ed456abe..eaa7ca47 100644
      Log("trophies: %s for user %d", c.folder.filename().string().c_str(), c.user);
      return 0;
 diff --git a/src/rb4native/host/options.cpp b/src/rb4native/host/options.cpp
-index 6b74b46f..a6847784 100644
+index 1007241e..bc218b08 100644
 --- a/src/rb4native/host/options.cpp
 +++ b/src/rb4native/host/options.cpp
 @@ -1,5 +1,7 @@
@@ -154,7 +154,7 @@ index 6b74b46f..a6847784 100644
  #include <fstream>
  #include <mutex>
  #include <unordered_map>
-@@ -83,6 +85,17 @@ fs::path HomeFolder() {
+@@ -141,6 +143,17 @@ fs::path HomeFolder() {
  #endif
  }
  
@@ -173,10 +173,10 @@ index 6b74b46f..a6847784 100644
      return "CUSA02084";
  }
 diff --git a/src/rb4native/host/options.h b/src/rb4native/host/options.h
-index 403808b4..6ab920b1 100644
+index b9bbb6a8..95bfa7cd 100644
 --- a/src/rb4native/host/options.h
 +++ b/src/rb4native/host/options.h
-@@ -21,6 +21,11 @@ std::filesystem::path UserFolder();
+@@ -31,6 +31,11 @@ std::filesystem::path UserFolder();
  /// user\home: the PS4 users' folders (home\1000\savedata\CUSA02084\...).
  std::filesystem::path HomeFolder();
  

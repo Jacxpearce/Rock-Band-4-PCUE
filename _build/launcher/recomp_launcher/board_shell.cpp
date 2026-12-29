@@ -15,7 +15,6 @@
 #include "game.h"
 #include "launcher_log.h"
 #include "launcher_version.h"
-#include "online_run.h"
 #include "pages.h"
 #include "ui/backdrop.h"
 #include "ui/board.h"
@@ -74,128 +73,80 @@ void App::PageBackground(const ImRect& window) {
 }
 
 void App::OnlineBoard(const ImRect& window) {
-  // Hosting, inviting and joining: a row each. Hosting and joining run online\'s scripts without a window, and what they
-  // say is shown under the rows; inviting asks for a name, in a window.
-  static OnlineRun run;
-  const bool running = run.Running();
+  // One switch: on, this PC joins a Steam friend who is online, or is the one that friends join (online_run.h). The
+  // game is started from Home, as always.
+  Options& o = settings_.o;
+  const bool running = online_.Running();
   constexpr Type kTitle{Font::kTitle, 44, -0.02f};
   constexpr Type kIntro{Font::kUiRegular, 20};
   constexpr Type kName{Font::kUiBold, 22};
   constexpr Type kText{Font::kUiRegular, 17};
-  struct Action {
-    const char* label;
-    const wchar_t* script;
-    bool window = false;
-  };
-  struct Row {
-    Icon icon;
-    const char* name;
-    const char* text;
-    std::vector<Action> actions;
-  };
-  const Row rows[] = {
-      {Icon::kUpload, "Join a friend", "Through Steam: they host, you join. Over a VPN: open the invitation they sent you.",
-       {{"Through Steam", L"join-steam.cmd"}, {"Open an invitation", L"join-friend.cmd"}}},
-      {Icon::kGlobe, "Host a game", "Starts the server on this PC, then the game. Needs Node.js 24.",
-       {{"Through Steam", L"host-online-steam.cmd"}, {"Over a VPN", L"host-online.cmd"}}},
-      {Icon::kPlus, "Invite a friend", "Not needed through Steam. For a VPN: a file for one friend. Send it to no one else.",
-       {{"For a VPN", L"invite-friend.cmd", true}, {"For Steam", L"invite-friend-steam.cmd", true}}},
-  };
-  const std::filesystem::path scripts = exe_dir_ / L"online";
   std::error_code ec;
-  const bool enabled = !game_running_ && std::filesystem::exists(scripts / L"join-friend.cmd", ec);
+  const bool there = std::filesystem::exists(exe_dir_ / L"online" / L"online.cmd", ec);
+  const bool enabled = !game_running_ && !online_.Stopping() && (there || o.online_play);
   const float left = window.Min.x + Px(72.0f);
   const float right = window.Max.x - Px(72.0f);
   float y = window.Min.y + Px(150.0f);
   DrawLabel(kTitle, ImVec2(left, y), col::kText, t_.nav_online, Px(44.0f * 1.1f));
   y += Px(44.0f * 1.1f + 8.0f);
   y += DrawParagraph(kIntro, ImVec2(left, y), right - left, 1.4f, ink::kWarmQuiet,
-                     "Play with friends. Through Steam there is nothing to send: one of you hosts, and your Steam friends "
-                     "join. Everyone needs the same version of Rock Band 4 PC.");
+                     "Play with your Steam friends. Everyone turns this on and presses Play on Home: nobody has to host or "
+                     "send anything. Everyone needs the same version of Rock Band 4 PC.");
   y += Px(24.0f);
-  std::vector<std::array<ImGuiID, 2>> nav;
-  for (const Row& row : rows) {
-    const ImRect card(ImVec2(left, y), ImVec2(right, y + Px(114.0f)));
-    const float cy = card.GetCenter().y;
-    FillRect(card, Hex(0xFFFFFF, 9), 18.0f);
-    StrokeRect(card, Hex(0xFFFFFF, 22), 18.0f);
-    const ImRect tile(ImVec2(card.Min.x + Px(24.0f), cy - Px(26.0f)), ImVec2(card.Min.x + Px(76.0f), cy + Px(26.0f)));
-    FillRect(tile, Fade(col::kAccent, 0.16f), 12.0f);
-    DrawIcon(row.icon, ImVec2(tile.GetCenter().x - Px(13.0f), tile.GetCenter().y - Px(13.0f)), 26.0f, col::kAccent, 1.9f);
-    PillSpec spec = SoftPill(PadButton::kA);
-    spec.has_key = false;
-    spec.height = 48.0f;
-    spec.font = 18.0f;
-    spec.pad = 22.0f;
-    float x = card.Max.x - Px(10.0f);
-    for (const Action& action : row.actions) x -= Px(12.0f) + PillWidth(spec, action.label);
-    const float text_right = x - Px(24.0f);
-    std::array<ImGuiID, 2> ids{};
-    ImGui::PushID(row.name);  // two rows have a "Through Steam"
-    for (const Action& action : row.actions) {
-      const bool pressed =
-          PillButton(action.label, ImVec2(x, cy - Px(24.0f)), spec, action.label, enabled && (action.window || !running)).pressed;
-      const ImGuiID id = ImGui::GetItemID();
-      if (!ids[0]) ids[0] = id;
-      ids[1] = id;
-      if (!page_focus_) page_focus_ = id;
-      x += Px(12.0f) + PillWidth(spec, action.label);
-      if (pressed) {
-        Log("online: %ls", action.script);
-        if (action.window) {
-          OpenFolder(scripts / action.script);  // the shell's "open": a script runs
-        } else {
-          run.Start(exe_dir_, action.script);
-        }
-      }
+  const ImRect card(ImVec2(left, y), ImVec2(right, y + Px(114.0f)));
+  const float cy = card.GetCenter().y;
+  const ItemState state = Item("##online_switch", card, enabled);
+  const ImGuiID id = ImGui::GetItemID();
+  if (!page_focus_) page_focus_ = id;
+  FillRect(card, Hex(0xFFFFFF, state.hovered ? 14 : 9), 18.0f);
+  StrokeRect(card, state.focused ? col::kAccent : Hex(0xFFFFFF, 22), 18.0f, state.focused ? 2.0f : 1.0f);
+  const ImRect tile(ImVec2(card.Min.x + Px(24.0f), cy - Px(26.0f)), ImVec2(card.Min.x + Px(76.0f), cy + Px(26.0f)));
+  FillRect(tile, Fade(col::kAccent, 0.16f), 12.0f);
+  DrawIcon(Icon::kGlobe, ImVec2(tile.GetCenter().x - Px(13.0f), tile.GetCenter().y - Px(13.0f)), 26.0f, col::kAccent, 1.9f);
+  const ImVec2 toggle(card.Max.x - Px(24.0f + 52.0f), cy - Px(15.0f));
+  DrawToggle(toggle, o.online_play, enabled, false, state.hovered);
+  const bool ready = !online_.Ready().empty();
+  const char* status = !there          ? "The online folder is missing next to the launcher. Unzip the whole release again."
+                       : online_.Stopping() ? "Turning off..."
+                       : ready         ? "On. Press Play on Home, then open the online menu in the game."
+                       : running       ? "Connecting..."
+                       : o.online_play      ? "It stopped: see below. Turn it off and on to try again."
+                                       : "Off. Steam has to be open and signed in.";
+  const float tx = tile.Max.x + Px(20.0f);
+  LabelMid(kName, tx, cy - Px(15.0f), col::kText, "Online with Steam friends");
+  LabelMid(kText, tx, cy + Px(16.0f), ready ? ink::kGreen : ink::kWarmQuiet, Ellipsize(kText, status, toggle.x - Px(24.0f) - tx));
+  y = card.Max.y + Px(16.0f);
+  if (state.pressed) {
+    o.online_play = !o.online_play;
+    Log("online: %s", o.online_play ? "on" : "off");
+    if (o.online_play) {
+      online_.Start(exe_dir_, L"online.cmd");
+    } else {
+      online_.Stop();
     }
-    ImGui::PopID();
-    nav.push_back(ids);
-    const float tx = tile.Max.x + Px(20.0f);
-    LabelMid(kName, tx, cy - Px(15.0f), col::kText, row.name);
-    LabelMid(kText, tx, cy + Px(16.0f), ink::kWarmQuiet, Ellipsize(kText, row.text, text_right - tx));
-    y = card.Max.y + Px(16.0f);
+    Changed();
   }
-  // What the scripts say, the newest lines that fit, and Stop while one runs.
-  const std::vector<std::string>& lines = run.Lines();
-  if (running || !lines.empty()) {
+  // What it says, the newest lines that fit.
+  const std::vector<std::string>& lines = online_.Lines();
+  if (o.online_play && !lines.empty()) {
     constexpr float kLine = 26.0f;
-    const ImRect card(ImVec2(left, y), ImVec2(right, window.Max.y - Px(180.0f)));
-    FillRect(card, Hex(0xFFFFFF, 9), 18.0f);
-    StrokeRect(card, Hex(0xFFFFFF, 22), 18.0f);
-    float text_right = card.Max.x - Px(24.0f);
-    if (running) {
-      PillSpec spec = SoftPill(PadButton::kA);
-      spec.has_key = false;
-      spec.height = 48.0f;
-      spec.font = 18.0f;
-      spec.pad = 22.0f;
-      const char* label = run.Stopping() ? "Stopping" : "Stop";
-      const float x = card.Max.x - Px(22.0f) - PillWidth(spec, label);
-      const bool pressed = PillButton("online_stop", ImVec2(x, card.Min.y + Px(20.0f)), spec, label, !run.Stopping()).pressed;
-      const ImGuiID id = ImGui::GetItemID();
-      nav.push_back({id, id});
-      text_right = x - Px(24.0f);
-      if (pressed) {
-        Log("online: stop");
-        run.Stop();
-      }
-    }
-    const size_t fit = size_t(std::max(1.0f, (card.GetHeight() - Px(32.0f)) / Px(kLine)));
-    float line_y = card.Min.y + Px(16.0f + kLine * 0.5f);
+    const ImRect box(ImVec2(left, y), ImVec2(right, window.Max.y - Px(180.0f)));
+    FillRect(box, Hex(0xFFFFFF, 9), 18.0f);
+    StrokeRect(box, Hex(0xFFFFFF, 22), 18.0f);
+    const size_t fit = size_t(std::max(1.0f, (box.GetHeight() - Px(32.0f)) / Px(kLine)));
+    float line_y = box.Min.y + Px(16.0f + kLine * 0.5f);
     for (size_t i = lines.size() > fit ? lines.size() - fit : 0; i < lines.size(); ++i) {
-      LabelMid(kText, card.Min.x + Px(24.0f), line_y, i + 1 == lines.size() ? col::kText : ink::kWarmQuiet,
-               Ellipsize(kText, lines[i], text_right - card.Min.x - Px(24.0f)));
+      LabelMid(kText, box.Min.x + Px(24.0f), line_y, i + 1 == lines.size() ? col::kText : ink::kWarmQuiet,
+               Ellipsize(kText, lines[i], box.GetWidth() - Px(48.0f)));
       line_y += Px(kLine);
     }
-    y = card.Max.y + Px(8.0f);
+    y = box.Max.y + Px(8.0f);
   }
+  const std::array<ImGuiID, 2> nav[] = {{id, id}};
   ColumnNav(nav);
   DrawParagraph(kText, ImVec2(left, y + Px(8.0f)), right - left, 1.4f, ink::kWarmQuiet,
-                enabled || game_running_
-                    ? "Online play uses a copy of your saves, so your normal ones do not change. Never open the server to the "
-                      "internet: use Steam or a VPN."
-                    : "The online folder is missing next to the launcher. Unzip the whole release again.");
+                "One player on each PC: player 1. Online play uses your normal save. Only your Steam friends can reach this PC, and only while this is on. "
+                "Closing the launcher turns it off until you open it again.");
 }
 
 void App::PageBar(const ImRect& window, float margin, float bottom, bool version) {
@@ -449,16 +400,20 @@ void App::ConfirmWindow(ImVec2 size) {
     constexpr Type kTitle{Font::kTitle, 36, -0.02f};
     constexpr Type kText{Font::kUiRegular, 20};
     const float padding = Px(53.0f);
-    const float inner = Px(800.0f) - padding * 2.0f;
+    const float card_width = Px(confirm_.other.empty() ? 800.0f : 1000.0f);
+    const float inner = card_width - padding * 2.0f;
     const float title_height = DrawParagraph(kTitle, ImVec2(0, 0), inner, 1.2f, 0, confirm_.title, false);
     const float text_height =
         confirm_.text.empty() ? 0.0f : DrawParagraph(kText, ImVec2(0, 0), inner, 1.5f, 0, confirm_.text, false);
     const float buttons_height = confirm_.buttons > 0 ? Px(36.0f + 68.0f + 45.0f) : Px(49.0f);
+    constexpr float kChoice = 64.0f, kChoiceGap = 10.0f;
+    // shortcut: seven fit on the card, a scroll when anyone has more friends online at once
+    const size_t choices = std::min<size_t>(confirm_.choices.size(), 7);
     const float height = Px(49.0f + 72.0f + 26.0f) + title_height + (text_height > 0.0f ? Px(14.0f) + text_height : 0.0f) +
-                         buttons_height;
+                         (choices ? Px(36.0f - kChoiceGap) + float(choices) * Px(kChoice + kChoiceGap) : 0.0f) + buttons_height;
     const ImVec2 middle = window.GetCenter();
-    ImRect card(Snap(ImVec2(middle.x - Px(400.0f), middle.y - height * 0.5f)),
-                Snap(ImVec2(middle.x + Px(400.0f), middle.y + height * 0.5f)));
+    ImRect card(Snap(ImVec2(middle.x - card_width * 0.5f, middle.y - height * 0.5f)),
+                Snap(ImVec2(middle.x + card_width * 0.5f, middle.y + height * 0.5f)));
     DrawShadow(card, 28.0f, 40.0f, 120.0f, Hex(0x000000, 179));
     // Not the design's #0B0B0C: over the picture that gives #0D0B0C, which something outside the launcher turns black on
     // some PCs (palette.h, kGhostFill).
@@ -481,6 +436,20 @@ void App::ConfirmWindow(ImVec2 size) {
       y += DrawParagraph(kText, ImVec2(card.Min.x + padding, y), inner, 1.5f, Hex(0xCFC4BE), confirm_.text, true, 0.5f);
     }
     y += Px(36.0f);
+    size_t chosen = choices;
+    for (size_t i = 0; i < choices; ++i, y += Px(kChoice + kChoiceGap)) {
+      constexpr Type kName{Font::kUiSemiBold, 21};
+      const ImRect row(ImVec2(card.Min.x + padding, y), ImVec2(card.Max.x - padding, y + Px(kChoice)));
+      if (first && i == 0) ImGui::SetKeyboardFocusHere();
+      const ItemState state = Item(("##confirm_choice" + std::to_string(i)).c_str(), row);
+      FillRect(row, state.focused ? Fade(col::kAccent, 0.14f) : Hex(0xFFFFFF, state.hovered ? 20 : 9), 16.0f);
+      StrokeRect(row, state.focused ? col::kAccent : Hex(0xFFFFFF, 31), 16.0f, state.focused ? 2.0f : 1.0f);
+      DrawIcon(Icon::kGlobe, ImVec2(row.Min.x + Px(22.0f), row.GetCenter().y - Px(12.0f)), 24.0f, col::kAccent, 2.0f);
+      LabelMid(kName, row.Min.x + Px(62.0f), row.GetCenter().y, col::kText,
+               Ellipsize(kName, confirm_.choices[i], row.GetWidth() - Px(84.0f)));
+      if (state.pressed) chosen = i;
+    }
+    if (choices) y += Px(36.0f - kChoiceGap);
     // No buttons: a step that runs; its owner changes or closes the dialog. The veil and the keys do nothing meanwhile.
     if (confirm_.buttons <= 0) {
       confirm_.opened = true;
@@ -494,27 +463,35 @@ void App::ConfirmWindow(ImVec2 size) {
     cancel_spec.has_key = true;
     cancel_spec.key = PadButton::kB;
     PillSpec accept_spec;
-    accept_spec.look = PillLook::kPrimary;
-    accept_spec.glow = true;
-    accept_spec.pad = 32.0f;
-    accept_spec.font = 22.0f;
-    accept_spec.has_key = true;
-    accept_spec.key = PadButton::kA;
-    // The main one has the ring while nothing shows the focus (Enter presses it).
-    accept_spec.halo = !GImGui->NavCursorVisible;
+    if (!choices) {
+      accept_spec.look = PillLook::kPrimary;
+      accept_spec.glow = true;
+      accept_spec.pad = 32.0f;
+      accept_spec.font = 22.0f;
+      accept_spec.has_key = true;
+      accept_spec.key = PadButton::kA;
+      // The main one has the ring while nothing shows the focus (Enter presses it).
+      accept_spec.halo = !GImGui->NavCursorVisible;
+    }
     const std::string cancel_label = confirm_.cancel_label.empty() ? std::string(t_.cancel) : confirm_.cancel_label;
     const float cancel_width = with_cancel ? PillWidth(cancel_spec, cancel_label) + Px(18.0f) : 0.0f;
     const float accept_width = PillWidth(accept_spec, confirm_.action);
-    const float x = middle.x - (cancel_width + accept_width) * 0.5f;
+    PillSpec other_spec = cancel_spec;
+    other_spec.has_key = false;
+    const float other_width = confirm_.other.empty() ? 0.0f : PillWidth(other_spec, confirm_.other) + Px(18.0f);
+    const float x = middle.x - (cancel_width + other_width + accept_width) * 0.5f;
     bool cancel = with_cancel && PillButton("##confirm_cancel", ImVec2(x, y), cancel_spec, cancel_label).pressed;
+    bool other = other_width > 0.0f &&
+                 PillButton("##confirm_other", ImVec2(x + cancel_width, y), other_spec, confirm_.other).pressed;
     if (first && with_cancel) {
       ImGui::SetKeyboardFocusHere();
     }
-    bool accept = PillButton("##confirm_action", ImVec2(x + cancel_width, y), accept_spec, confirm_.action).pressed;
-    if (first && !with_cancel) {
+    bool accept = PillButton("##confirm_action", ImVec2(x + cancel_width + other_width, y), accept_spec, confirm_.action).pressed;
+    if (first && !with_cancel && !choices) {
       ImGui::SetItemDefaultFocus();
     }
-    std::vector<Hint> hints = {{HintKey::kA, confirm_.action.c_str()}};
+    std::vector<Hint> hints;
+    if (!choices) hints.push_back({HintKey::kA, confirm_.action.c_str()});
     if (with_cancel) hints.push_back({HintKey::kB, cancel_label.c_str()});
     const BarPress press = BottomBar(window, hints, 72.0f, 30.0f, false);
     if (press.pressed && press.key == HintKey::kA) accept = true;
@@ -526,10 +503,21 @@ void App::ConfirmWindow(ImVec2 size) {
           ImGui::GetIO().MousePos.y < window.Max.y - Px(80.0f)))) {
       cancel = true;
     }
-    if (first) accept = cancel = false;
+    if (first) {
+      accept = cancel = other = false;
+      chosen = choices;
+    }
     confirm_.opened = true;
-    if (accept || cancel) {
-      std::function<void()> action = accept ? std::move(confirm_.accept) : std::move(confirm_.decline);
+    if (confirm_.close) {
+      confirm_ = ConfirmDialog{};
+      ImGui::CloseCurrentPopup();
+    } else if (chosen < choices) {
+      const std::function<void(size_t)> choose = std::move(confirm_.choose);
+      confirm_ = ConfirmDialog{};
+      ImGui::CloseCurrentPopup();
+      if (choose) choose(chosen);
+    } else if (accept || cancel || other) {
+      std::function<void()> action = std::move(accept ? confirm_.accept : other ? confirm_.other_accept : confirm_.decline);
       confirm_ = ConfirmDialog{};
       ImGui::CloseCurrentPopup();
       if (action) action();

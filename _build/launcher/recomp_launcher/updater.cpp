@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cwctype>
 #include <fstream>
+#include <iterator>
 
 #include <nlohmann/json.hpp>
 
@@ -273,9 +274,10 @@ UpdateCheck CheckForUpdates(const std::string& url) {
     }
     check.releases.push_back(std::move(release));
   }
-  std::sort(check.releases.begin(), check.releases.end(),
-            [](const Release& a, const Release& b) { return b.version < a.version; });
   check.ok = true;
+  // Newest first; a final release before a beta of the same number.
+  std::stable_sort(check.releases.begin(), check.releases.end(),
+                   [](const Release& a, const Release& b) { return b.version < a.version; });
   return check;
 }
 

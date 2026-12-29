@@ -1,13 +1,13 @@
 #pragma once
 
-// Online play's scripts (online\ next to the launcher) run without a window, for the Online tab: what they and the
-// programs they start say goes to logs\online.log, which the tab shows. RB4_ONLINE_HIDDEN tells them that nobody can
-// see or answer them (client/play.ps1, client/host.mjs): questions get boxes of their own, and everything ends with the
-// game, or when Stop() makes userdata\online\stop.
+// Online play (online\online.cmd, client/online.mjs) runs without a window while the Online tab's switch is on: what it
+// and the programs it starts say goes to logs\online.log, which the tab shows. RB4_ONLINE_HIDDEN tells them that nobody
+// can see or answer them. It ends with the launcher, or when Stop() makes userdata\online\stop.
 
 #include <chrono>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace launcher {
@@ -21,13 +21,24 @@ class OnlineRun {
   bool Stopping() const { return stopping_; }
   // What the last one has said, the newest last; read again at most twice a second.
   const std::vector<std::string>& Lines();
+  // What Steam's programs ask the player (client/online.mjs's `ask`): the question, and the choices with their numbers.
+  // Empty when nothing is asked; read again at most twice a second.
+  struct Question {
+    std::string text;
+    std::vector<std::pair<std::string, std::string>> choices;  // number, name
+  };
+  const Question& Asked();
+  void Answer(const std::string& number);  // a choice's, or "0" for none
+  // The user folder the game goes online with (RB4_USER_DIR), once this PC is online; else empty.
+  std::filesystem::path Ready();
 
  private:
   void* process_ = nullptr;  // a HANDLE; kept until it has ended
   bool stopping_ = false;
-  std::filesystem::path log_, stop_file_;
+  std::filesystem::path log_, stop_file_, ready_file_;
   std::vector<std::string> lines_;
-  std::chrono::steady_clock::time_point read_at_{};
+  std::chrono::steady_clock::time_point read_at_{}, asked_at_{};
+  Question question_;
 };
 
 }  // namespace launcher

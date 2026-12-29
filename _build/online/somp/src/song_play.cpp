@@ -246,7 +246,7 @@ void Room::PlaySetlist() {
     Enter(Stage::InGame);
     song.place = 0;
     StartLoading();
-    StartSongLoad message{.venue = kVenues[song.index % kVenues.size()], .song = song.index};
+    StartSongLoad message{.venue = kVenues[(show.on ? show.venue : song.index) % kVenues.size()], .song = song.index};
     for (const SetlistSong& each : setlist) {
         message.setlist.push_back(each.name);
     }
@@ -257,6 +257,7 @@ void Room::PlaySetlist() {
 void Room::StartLoading() {
     ++song.index;
     song.won = false;
+    song.score = 0;
     song.upload = {};
     song.performers.clear();
     std::string tracks;
@@ -522,6 +523,7 @@ void Room::Win() {
         const uint32_t score = performer.stats    ? performer.stats->score
                                : performer.report ? performer.report->score
                                                   : 0;
+        song.score += score;
         message.players.push_back(
             {performer.track, performer.stats ? *performer.stats : MakeStats(score)});
         scores += (scores.empty() ? "" : ",") + std::string{"{\"name\":"} +

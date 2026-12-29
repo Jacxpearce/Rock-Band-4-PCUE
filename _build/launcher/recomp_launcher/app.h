@@ -32,6 +32,7 @@
 #include "convert.h"
 #include "control_rows.h"
 #include "dlc.h"
+#include "expert_plus_charts.h"
 #include "install.h"
 #include "mod_packs.h"
 #include "module.h"
@@ -39,6 +40,7 @@
 #include "pipelines.h"
 #include "profile_store.h"
 #include "data_import.h"
+#include "online_run.h"
 #include "save_backups.h"
 #include "updater.h"
 
@@ -46,6 +48,7 @@ namespace launcher {
 struct OptionRow;
 }
 #include "settings.h"
+#include "stage_kit.h"
 #include "texts.h"
 #include "ui/ui.h"
 
@@ -118,6 +121,12 @@ class App {
   void BackupSavesBeforePlay();
   // Play without the game's files under RecompLauncher (setup_missing_): refused, Home saying why. True when refused.
   bool RefusePlayWithoutSetup();
+  // Play with the Online switch on, before this PC is online: asked first ("Play offline"). True when Play waits.
+  bool RefusePlayUntilOnline();
+  // Play while songs are converted, installed or scanned: refused, a dialog saying which. True when refused.
+  bool RefusePlayWhileSongs();
+  // The user folder Play starts the game with when it goes online (RB4_USER_DIR); empty: the normal one.
+  std::filesystem::path OnlineUserFolder() { return play_offline_ ? std::filesystem::path() : online_.Ready(); }
   // Play started the game (main.cpp): until its window shows, the launcher draws "Starting the game…" over its
   // page and takes no input.
   void GameStarted();
@@ -208,10 +217,17 @@ class App {
     // Optional: Cancel's own label ("Not now"; empty: "Cancel"), and what Cancel does besides closing.
     std::string cancel_label;
     std::function<void()> decline;
+    // Optional: a third button between them, and what it does.
+    std::string other;
+    std::function<void()> other_accept;
+    // Optional: a list to choose from, above the buttons; `accept` is then the button for none of them.
+    std::vector<std::string> choices;
+    std::function<void(size_t)> choose;
     // The buttons: 2 (Cancel and the action), 1 (the action only; B and Escape do nothing) or 0 (none: a step that
     // runs, which its owner closes). `busy`: a turning ring in place of the icon.
     int buttons = 2;
     bool busy = false;
+    bool close = false;  // its owner takes the question back
   };
   void AskConfirm(std::string title, std::string text, std::string action, std::function<void()> accept,
                   ui::Icon icon = ui::Icon::kAlert);
@@ -370,7 +386,8 @@ class App {
   int controls_hints_ = 0;
   ImGuiID editing_at_start_ = 0;  // ui::EditingRowId() as the frame began (B ends a row's change)
   // A controller's control, or a control of the song, waiting for a button: from now, for kListenTimeout.
-  void StartPadListen(SDL_JoystickID id, int control);
+  // `song`: for its layout in a song (Rock Band 4's controllers playing guitar), apart from the menus'.
+  void StartPadListen(SDL_JoystickID id, int control, bool song = false);
   // `set`: Guitar Hero III's layout's buttons (0), strummed as a guitar (1), a drum kit's (2).
   void StartSongListen(SDL_JoystickID id, int action, int slot, int set = 0);
   int song_listen_set_ = 0;
@@ -454,6 +471,7 @@ class App {
   // A key's assignment target past the menus' Binds: a song key, a drum key (GXNova's Controls).
   static constexpr int kSongKeyBase = 100;
   static constexpr int kDrumKeyBase = 200;
+  static constexpr int kCymbalKeyBase = 300;
   std::string& ListenKeys(int target);
   void StopListening();
   void Assign(std::string token);
@@ -477,6 +495,8 @@ class App {
   // (the game's rbb_glyphs row, or the controller's own with Automatic): GlyphSet, settings.h; the drawn glyphs where its
   // pictures are missing.
   void UpdateGlyphPictures();
+  // The buttons chosen for the game and the launcher (rb4_game_glyphs); "" for a game without the row.
+  std::string_view GameGlyphs() const;
   int auto_glyph_set_ = kGlyphSetXboxSeries;  // the controller in use's set (GlyphSet)
   ImGuiID controls_section_focus_ = 0;  // the Controls tab's section shown (its item)
   int glyph_pictures_set_ = 0;  // the set loaded; 0 none
@@ -540,6 +560,7 @@ class App {
   bool keyboard_selected_ = false;      // the keyboard was picked instead
   SDL_GamepadType pad_type_ = SDL_GAMEPAD_TYPE_UNKNOWN;  // the chosen controller's type
   int pad_listen_ = -1;  // the control waiting for a button, or -1
+  bool pad_listen_song_ = false;  // that control in a song
   SDL_JoystickID pad_listen_id_ = 0;  // the controller it waits on
   // Each trigger (left, right) was released when the wait began: only then can it be the button pressed.
   std::array<bool, 2> pad_trigger_free_{};
@@ -632,6 +653,9 @@ class App {
   // The logo in `rect`: the icon, or the mark (`mark_size` dp) on accent.
   void GameLogo(const ImRect& rect, float mark_size);
   ImTextureID game_icon_ = ImTextureID_Invalid;
+  ImTextureID home_logo_ = ImTextureID_Invalid;  // the Home page's, in the place of the name
+  int home_logo_shown_ = -1;                     // which one (game.h's kLogoValues); -1 none read yet
+  float home_logo_aspect_ = 0.0f;                // its height by its width
   std::vector<uint8_t> game_icon_png_;  // for the profiles' store
   bool game_icon_asked_ = false;
 
@@ -644,15 +668,24 @@ class App {
   std::string update_url_;     // game::kReleasesApi, or --launcher_update_url for a test; empty: no updates
   std::string updated_from_;   // --launcher_updated_from: this start follows an update from that version
   std::future<UpdateCheck> update_check_;
+  // Settings > Stage Kit > Automatically turn on/off (Rock Band 4): the WLED device on while the game runs. Told on a
+  // thread of its own, one after the other.
+  void WledPower(bool on);
+  std::string wled_on_;  // the device turned on for the game, to turn off after it
+  std::future<void> wled_power_;
   std::optional<UpdateCheck> updates_;
   Update update_;
+  OnlineRun online_;           // the Online tab's switch (Options::online_play)
+  void PollOnlineQuestion();   // which friend to join, asked over whatever page is open
+  std::string online_asked_;   // the question the dialog is for; empty: none
+  bool play_offline_ = false;  // this Play, asked while not online yet
   // Launcher next (GHWoRRecomp 2026-12-17): another version than the newer one, chosen in Settings > Updates' list. The
   // version being installed (the card's title), and the install itself: the saves backed up first when it is older.
   std::string update_target_;
   void InstallRelease(const Release& release);
   // Settings > Updates' list of versions: the ones offered (stable ones, betas too with Options::beta_updates).
   std::vector<const Release*> OfferedReleases() const;
-  std::string versions_chosen_;  // the list's chosen version (its tag): the panel shows its notes
+  std::string versions_chosen_;  // the list's chosen version (its page on GitHub): the panel shows its notes
 
   // Settings > Saves (page_saves.cpp, save_backups.h): the saves' backups of the profile the game runs with.
   void SavesBoard(const ImRect& window, const ImRect& list, const ImRect& panel);
@@ -742,12 +775,14 @@ class App {
   // "Change Song Sources": the add-ons (installed, and of the player's own folder) with a box each; the source typed
   // is written into the songs of those ticked (SetAddOnOrigin; an installed one moves into the source's folder).
   void DlcSourcesDialog();
+  void OpenDlcSourcesDialog();
   struct SongChoice {
     std::string name;            // "Title - Artist", UTF-8
     std::filesystem::path data;  // its .songdta_ps4
     bool ticked = false;
   };
   struct SourceChoice {
+    std::string folder;          // the source's folder it is listed in, UTF-8; empty: in the list itself
     std::string name;            // as the list shows it, UTF-8
     std::filesystem::path path;  // the add-on's folder
     std::string installed;       // an installed add-on's folder name (ChangeSongOrigin); empty: the player's folder's
@@ -758,7 +793,9 @@ class App {
   };
   bool dlc_sources_dialog_ = false;  // shown
   bool dlc_sources_opened_ = false;
-  std::vector<SourceChoice> source_choices_;
+  std::vector<SourceChoice> source_choices_;  // by folder
+  std::future<std::vector<SourceChoice>> source_choices_reading_;
+  std::set<std::string> source_folders_open_;
   std::string source_choice_text_;
   std::future<std::string> source_applying_;  // what it did, for the notice
   std::string source_applied_note_;
@@ -835,6 +872,7 @@ class App {
   // The Clone Hero library (clone_hero_library.h): read at the start and when its folder changes, its new songs made.
   void PollCloneHero();
   void StartCloneHeroScan();
+  void ChangeCloneHeroFolder(const std::filesystem::path& folder, bool remove_others);
   void BrowseCloneHero();
   void BrowseConvertFolder();
   void BrowseConvertFiles();
@@ -850,14 +888,18 @@ class App {
   Conversion::State convert_state_seen_ = Conversion::State::kIdle;
   Conversion clone_hero_conversion_;
   std::future<CloneHeroScan> clone_hero_scan_;
+  ExpertPlusCharts expert_plus_charts_;
   std::shared_ptr<DialogResult> clone_hero_dialog_ = std::make_shared<DialogResult>();
   std::filesystem::path clone_hero_folder_;
   std::string clone_hero_note_;  // what the library's last reading or making did
   bool clone_hero_started_ = false;
   int clone_hero_known_ = 0;  // songs made before the running making
   int clone_hero_left_ = 0;   // songs the player's Stop left unmade: Continue, or the next start, makes them
+  bool clone_hero_remove_others_ = false;  // the next reading removes the songs of folders chosen before
   bool clone_hero_rescan_ = false;  // the folder changed while it was read or made: again after
   Conversion::State clone_hero_seen_ = Conversion::State::kIdle;
+  std::set<size_t> clone_hero_saved_;                          // the songs of this conversion that the index has already
+  std::chrono::steady_clock::time_point clone_hero_saved_at_;  // and when it was looked at for them
   std::string convert_notice_;
   bool convert_notice_error_ = false;
   int convert_focus_kind_ = 0;  // the footer's hints: 0 a button, 1 a song to convert, 2 a song converted
@@ -888,7 +930,8 @@ class App {
   std::string characters_selected_;  // the folder of the character shown at the right
   int characters_focus_kind_ = 0;   // the footer's hints: 0 a button, 1 a character
   bool play_after_characters_ = false;
-  bool characters_files_checked_ = false;  // mods\ checked for this launcher's fixes once
+  // The song title switch and the game's buttons that mods\ was last checked for.
+  std::optional<std::pair<bool, characters::ButtonArt>> characters_files_checked_;
 
   // The Mods tab's Packs section (launcher next, mod_packs.h, game::kHasModPacks): the Mods folder's packs, read when
   // the launcher opens (a pack updated is off before Play) and after each change; a pack added on a thread (the file
@@ -1003,6 +1046,13 @@ class App {
   void ProfileGames(const ImRect& window, const ImRect& body);
   void ProfileGamePage(const ImRect& window);
   void ProfileEditPage(const ImRect& window);
+  // Settings > Stage Kit > Colors and LEDs (Rock Band 4; page_wled.cpp): what is typed there, until it is saved.
+  void OpenWledLights();
+  void WledLightsBoard(const ImRect& area);
+  bool wled_lights_open_ = false;
+  bool wled_typing_ = false;  // in a field as the frame began
+  std::array<std::string, stage_kit::kColors> wled_color_fields_;
+  std::array<std::string, stage_kit::kChannels> wled_led_fields_;
   bool profile_games_focused_ = false;  // one of the games' buttons has the focus
   void OpenProfileEdit();
   // The edit page empty, creating another profile.

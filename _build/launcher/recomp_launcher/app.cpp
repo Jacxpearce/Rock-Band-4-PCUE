@@ -28,6 +28,7 @@
 #include "launcher_log.h"
 #include "launcher_version.h"
 #include "midi_kit.h"
+#include "net.h"
 #include "resources.h"
 #include "ui/backdrop.h"
 #include "ui/board.h"
@@ -113,6 +114,7 @@ App::App(Settings settings, uint32_t language)
   Log("mode: %s; modules off: %s", gxnova::ModeName(gxnova::CurrentMode()), ModulesOffText().c_str());
 #ifdef GAME_PS4_TITLE_ID
   MoveOldUserFolder(exe_dir_);  // 0.1.4 to 0.1.8's saves and trophies (%APPDATA%\RB4Recomp) into user\, once
+  GameUserDataFolder(exe_dir_);  // and userdata\ into it, before anything online starts
 #endif
   // Started by RecompLauncher in a folder played standalone before: its data offered first (data_import.h), before the
   // profiles are read (RecompLauncher's store starts empty: a first profile would be asked for over the offer).
@@ -149,6 +151,7 @@ App::App(Settings settings, uint32_t language)
   }
   updated_from_ = CommandLineValue(L"--launcher_updated_from=");
   CleanUpAfterUpdate(exe_dir_);
+  if (!installing_ && settings_.o.online_play) online_.Start(exe_dir_, L"online.cmd");
   if (!installing_ && settings_.o.check_updates && !update_url_.empty()) {
     CheckForUpdatesNow();
   }
@@ -249,6 +252,58 @@ bool App::RefusePlayWithoutSetup() {
   return true;
 }
 
+void App::PollOnlineQuestion() {
+  const OnlineRun::Question& question = online_.Asked();
+  if (!online_asked_.empty() && question.text != online_asked_) {  // answered, or nobody left to choose
+    if (confirm_.open && confirm_.choose && confirm_.title == online_asked_) confirm_.close = true;
+    online_asked_.clear();
+  }
+  if (question.choices.empty() || !online_asked_.empty() || confirm_.open || game_running_) return;
+  online_asked_ = question.text;
+  AskConfirm(question.text, "", question.choices.size() > 1 ? "None of them" : "No", [this] { online_.Answer("0"); }, Icon::kGlobe);
+  confirm_.buttons = 1;
+  std::vector<std::string> numbers;
+  for (const auto& [number, name] : question.choices) {
+    numbers.push_back(number);
+    confirm_.choices.push_back(name);
+  }
+  confirm_.choose = [this, numbers](size_t i) { online_.Answer(numbers[i]); };
+}
+
+bool App::RefusePlayUntilOnline() {
+  if (!settings_.o.online_play || play_offline_ || !online_.Ready().empty()) return false;
+  result_ = Result::kNone;
+  const std::vector<std::string>& lines = online_.Lines();
+  AskConfirm("You are not online yet",
+             (lines.empty() ? std::string("Online play is starting.") : lines.back()) +
+                 "\n\nWait a moment and press Play again, or play offline. The Online tab says how it goes.",
+             "Play offline", [this] {
+               play_offline_ = true;
+               result_ = Result::kPlay;
+             });
+  confirm_.cancel_label = "Wait";
+  return true;
+}
+
+bool App::RefusePlayWhileSongs() {
+  const char* what = nullptr;
+  if (conversion_.Get().state == Conversion::State::kRunning ||
+      clone_hero_conversion_.Get().state == Conversion::State::kRunning) {
+    what = "Songs are still being converted.";
+  } else if (dlc_install_.Get().state == DlcInstall::State::kRunning) {
+    what = "Songs are still being installed.";
+  } else if (convert_scan_.valid() || clone_hero_scan_.valid() || dlc_scan_.valid()) {
+    what = "Your songs are still being scanned.";
+  }
+  if (!what) return false;
+  Log("Play: refused, %s", what);
+  result_ = Result::kNone;
+  AskConfirm("Wait for your songs", std::string(what) + "\n\nThe game would start without them, or with broken ones. "
+             "Press Play again when it is done. The Convert and DLC tabs show how far it is.", "OK", [] {});
+  confirm_.buttons = 1;
+  return true;
+}
+
 bool App::Busy() const {
   Update::State update = update_.Get().state;
   bool updating = update == Update::State::kDownloading || update == Update::State::kVerifying ||
@@ -261,7 +316,7 @@ bool App::Busy() const {
          std::chrono::steady_clock::now() < notice_until_ || achievements_loading_.valid() ||
          std::chrono::steady_clock::now() < settings_moving_until_ ||
          profile_games_loading_.valid() ||
-         game_running_ || update_check_.valid() || updating || dlc_scan_.valid() || dlc_listing_.valid() ||
+         game_running_ || (page_ == Page::kOnlineTab && settings_.o.online_play) || update_check_.valid() || updating || dlc_scan_.valid() || dlc_listing_.valid() ||
          dlc_freeing_.valid() || dlc_free_confirm_ || dlc_search_.valid() ||
          dlc_install_.Get().state == DlcInstall::State::kRunning || mic_meter_.stream || preparing_ ||
          mod_packs_scan_.valid() || mod_pack_adding_.valid() ||
@@ -393,6 +448,14 @@ void App::ReleaseAchievementIcons() {
   }
 }
 
+std::string_view App::GameGlyphs() const {
+  for (size_t i = 0; i < game::kChoices.size(); ++i) {
+    const game::Choice& choice = game::kChoices[i];
+    if (std::string_view(choice.cvar) == "rb4_game_glyphs") return choice.values[size_t(settings_.o.choices[i])];
+  }
+  return {};
+}
+
 void App::UpdateGlyphPictures() {
   // The game's row (rbb_glyphs, game.h), the launcher's too: Automatic follows the controller in use.
   int chosen = kGlyphSetAutomatic;
@@ -401,6 +464,14 @@ void App::UpdateGlyphPictures() {
     // rbb_glyphs: the game's and the launcher's; a game whose glyphs are the launcher's only names its row
     // <game>_launcher_glyphs (Rock Band 4's rb4_launcher_glyphs).
     if (cvar == "rbb_glyphs" || cvar.ends_with("_launcher_glyphs")) chosen = settings_.o.choices[i];
+  }
+  // Rock Band 4's one row for both (with the frets' colours, the launcher's are automatic).
+  if (const std::string_view both = GameGlyphs(); !both.empty()) {
+    chosen = both == "xbox"         ? kGlyphSetXboxSeries
+             : both == "ps5"        ? kGlyphSetPlayStation5
+             : both == "steam_deck" ? kGlyphSetSteamDeck
+             : both == "switch"     ? kGlyphSetSwitch
+                                    : kGlyphSetAutomatic;
   }
   if (chosen < kGlyphSetAutomatic || chosen > kGlyphSetSwitch) chosen = kGlyphSetAutomatic;
   const int wanted = chosen == kGlyphSetAutomatic ? auto_glyph_set_ : chosen;
@@ -464,6 +535,9 @@ void App::ReleaseTextures() {
   ui::SetGlyphPictures(nullptr);
   ui::gfx::DestroyTexture(game_icon_);
   game_icon_ = ImTextureID_Invalid;
+  if (home_logo_ != ImTextureID_Invalid) ui::gfx::DestroyTexture(home_logo_);
+  home_logo_ = ImTextureID_Invalid;
+  home_logo_shown_ = -1;
   module_->ReleaseTextures();
   for (ProfileGame& game : profile_games_) {
     ui::gfx::DestroyTexture(game.picture);
@@ -567,6 +641,7 @@ std::string App::UpdatedFromArgument() const {
 
 void App::GameStarted() {
   result_ = Result::kNone;
+  play_offline_ = false;
   CloseMicMeter();
   game_running_ = true;
   game_exit_code_ = 0;
@@ -580,11 +655,42 @@ void App::GameStarted() {
     profiles::SaveProfile(store_, *profile);
   }
   BeginSession();
+  WledPower(true);
+}
+
+void App::WledPower(bool on) {
+  if (on) {
+    wled_on_.clear();
+    bool wled = false, power = false;
+    for (size_t i = 0; i < game::kToggles.size(); ++i) {
+      const std::string_view cvar = game::kToggles[i].cvar;
+      if (cvar == "rb4_stage_kit_wled") wled = settings_.o.toggles[i];
+      if (cvar == "rb4_wled_power") power = settings_.o.toggles[i];
+    }
+    if (wled && power) wled_on_ = stage_kit::WithoutSpaces(settings_.o.wled_address);
+  }
+  if (wled_on_.empty()) return;
+  wled_power_ = std::async(std::launch::async, [on, address = wled_on_, before = std::move(wled_power_)] {
+    if (before.valid()) before.wait();
+    // WLED's HTTP API: T=1 is on, at the brightness it had, and T=0 off. Twice, as Wi-Fi may lose one.
+    net::Response answer;
+    for (int i = 0; i < 2 && answer.status != 200; ++i) {
+      answer = net::Get("http://" + address + (on ? "/win&T=1" : "/win&T=0"), nullptr, 3);
+    }
+    if (answer.status == 200) {
+      Log("WLED: %s turned %s", address.c_str(), on ? "on" : "off");
+    } else {
+      Log("WLED: %s not turned %s: %s", address.c_str(), on ? "on" : "off",
+          answer.status ? ("status " + std::to_string(answer.status)).c_str() : answer.error.c_str());
+    }
+  });
+  if (!on) wled_on_.clear();
 }
 
 void App::StartFailed(std::string why, std::string code) {
   start_error_ = std::move(why);
   start_error_code_ = std::move(code);
+  play_offline_ = false;
 }
 
 void App::GameExited(uint32_t exit_code) {
@@ -592,6 +698,7 @@ void App::GameExited(uint32_t exit_code) {
   game_running_ = false;
   cancel_start_ = false;
   game_exit_code_ = exit_code;
+  WledPower(false);
   // The game's own rows as the game left them in the options file (its in-game menu changes them while it runs).
   ReloadGameRows(settings_);
   CountSession(true);
@@ -622,7 +729,7 @@ const char* PageName(Page page) {
       "Controls",
       "Settings: Display",
       "Settings: Graphics", "Settings: Effects", "Settings: Audio", "Settings: Game", "Settings: Online",
-      "Settings: Updates", "Settings: Saves",
+      "Settings: Stage Kit", "Settings: Updates", "Settings: Saves",
       "Profiles",       "Profile",       "Profile: a game",   "Profile: edit",
       "DLC: Import",    "DLC: a game",   "DLC: Custom",   "DLC: Custom characters", "DLC: Custom songs",
       "Convert",        "Controls: Glyphs", "Mods: Characters", "Online"};
@@ -636,6 +743,7 @@ void App::WaitForTasks() {
   WaitLogged(data_import_task_, "the data move");
   WaitLogged(achievement_list_copy_, "the achievements' list for the other launchers");
   WaitLogged(update_check_, "the update check");
+  WaitLogged(wled_power_, "the WLED device");
   WaitLogged(iso_check_, "the ISO check");
   WaitLogged(dlc_scan_, "the DLC folder's reading");
   WaitLogged(dlc_freeing_, "the DLC copies' removal");
@@ -647,9 +755,11 @@ void App::WaitForTasks() {
   module_->WaitForTasks();
   WaitLogged(convert_scan_, "the Convert tab's search");
   WaitLogged(clone_hero_scan_, "the Clone Hero library's reading");
+  expert_plus_charts_.Stop();
   if (clone_hero_conversion_.Get().state == Conversion::State::kRunning) {
     Log("closing: the Clone Hero library's making stopped");
     clone_hero_conversion_.Cancel();
+    SaveCloneHeroIndex(exe_dir_, clone_hero_conversion_.Get(), clone_hero_saved_);
   }
   WaitLogged(characters_read_, "the characters' reading");
   // A conversion stops (its song's Onyx with it); the package it was making is not written.
@@ -677,6 +787,7 @@ void App::Navigate(Page page, bool focus) {
   }
   StopListening();
   SetRowEditing(0);
+  wled_lights_open_ = false;
   // Settings > Saves: the profile's backups read again each time it opens (another profile may be current).
   if (page == Page::kSaves && page_ != page) backups_loaded_ = false;
   page_ = page;
@@ -797,6 +908,7 @@ void App::Frame(ImVec2 size) {
 }
 
 void App::FrameContents(ImVec2 size) {
+  PollOnlineQuestion();
   // The row being changed as the frame begins: drawn, a row that lost the focus to ImGui's own cancel (B, before the
   // launcher reads B below) stops being changed.
   editing_at_start_ = EditingRowId();
@@ -819,8 +931,13 @@ void App::FrameContents(ImVec2 size) {
   }
   // Settings > General's on-screen buttons (GXNova): a controller's as Xbox's or PlayStation's, whatever it is; the
   // keyboard's keys stay.
-  if (settings_.o.ui_glyphs != 0 && glyph_style_ != ui::GlyphStyle::kKeyboard) {
-    const bool xbox = settings_.o.ui_glyphs == 1;
+  const std::string_view both = GameGlyphs();
+  const int ui_glyphs = both.empty()                              ? settings_.o.ui_glyphs
+                        : both == "xbox" || both == "steam_deck" ? 1
+                        : both == "ps5"                           ? 2
+                                                                  : 0;
+  if (ui_glyphs != 0 && glyph_style_ != ui::GlyphStyle::kKeyboard) {
+    const bool xbox = ui_glyphs == 1;
     const bool same = (glyph_style_ == ui::GlyphStyle::kXbox) == xbox && glyph_style_ != ui::GlyphStyle::kNintendo;
     ui::SetGlyphStyle(xbox ? ui::GlyphStyle::kXbox : ui::GlyphStyle::kPlayStation,
                       same ? view_label_ : xbox ? "View" : "Create");
@@ -971,6 +1088,7 @@ void App::FrameContents(ImVec2 size) {
     case Page::kAudio:
     case Page::kGame:
     case Page::kOnline:
+    case Page::kStageKit:
     case Page::kUpdates:
     case Page::kSaves:
       BoardPage(size);
@@ -1045,7 +1163,7 @@ void App::FrameContents(ImVec2 size) {
       // PLAY is the page's default button: Enter plays while no control shows the focus (ImGui would not activate
       // it then).
       result_ = Result::kPlay;
-    } else if (board && page_ != Page::kProfileEdit && !g.NavCursorVisible &&
+    } else if (board && page_ != Page::kProfileEdit && !wled_lights_open_ && !g.NavCursorVisible &&
                (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))) {
       // As Play on Home: the page's first control, while none shows the focus.
       ImGui::ActivateItemByID(last_page_focus_);
@@ -1058,6 +1176,8 @@ void App::FrameContents(ImVec2 size) {
         // From a page's list back to its first column (the Settings tab's categories).
         RequestFocus(back_focus_);
         ImGui::SetNavCursorVisible(true);
+      } else if (wled_lights_open_ && wled_typing_) {
+        // Escape leaves the field; what is typed in the others stays.
       } else if (page_ == Page::kPlay) {
         AskQuit();  // launcher 3.22: asked first
       } else {
