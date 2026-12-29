@@ -189,7 +189,6 @@ and `launcher_*.log` (the launcher).
   keyboards** are new. If yours isn't seen, send the launcher's log.
 - **Online:** four players and vocals haven't been tested. Leaderboards, crews and the store aren't there.
 - The first songs after an update can stutter while shaders compile again.
-- Moving between some song previews in the song list can crash the game (seen from *Beetlebum* to *Lithium*).
 - Custom characters' hair doesn't swing, and mods that use Guitar Hero's own skeleton (no `.ske.xen`) can't be added.
 
 ## Credits
