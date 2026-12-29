@@ -275,6 +275,16 @@ void App::FitPlayerProfiles() {
     settings_.player_names[p] = profile ? profile->name : std::string();
     settings_.player_homes[p] = profile ? ProfileHome(profile->id) : std::string();
   }
+  constexpr size_t kMostSpare = 8;  // as many as the game takes (the port's options.h)
+  settings_.spare_profiles.clear();
+  // The players' own first: they need theirs among them to join with it.
+  for (const bool players : {true, false}) {
+    for (const profiles::Profile& profile : store_.profiles) {
+      if (profile.id == current->id || (PlayerOf(profile.id) != 0) != players) continue;
+      if (settings_.spare_profiles.size() == kMostSpare) break;
+      settings_.spare_profiles.emplace_back(profile.name, ProfileHome(profile.id));
+    }
+  }
 #endif
 }
 

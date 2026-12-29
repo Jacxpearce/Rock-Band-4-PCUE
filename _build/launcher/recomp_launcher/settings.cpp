@@ -1770,6 +1770,12 @@ bool SaveOptions(const Settings& s) {
     }
     f << "rb4_" << player << "_home = \"" << Escaped(s.player_homes[size_t(p)]) << "\"\n";
   }
+  // The profiles but player 1's, for the game's Change profile (the port's guest_players.cpp).
+  for (size_t i = 0; i < s.spare_profiles.size(); ++i) {
+    const std::string spare = "rb4_spare" + std::to_string(i + 1);
+    f << spare << "_name = \"" << Escaped(s.spare_profiles[i].first) << "\"\n";
+    f << spare << "_home = \"" << Escaped(s.spare_profiles[i].second) << "\"\n";
+  }
   f << "launcher_first_saves_profile = \"" << Escaped(o.first_saves_profile) << "\"\n";
 #endif
   SaveModuleOptions(f);

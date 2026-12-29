@@ -540,6 +540,8 @@ struct Settings {
   // A PlayStation 4 game's players: their profiles' names, and their saves' folders in user\home\ ("" without one).
   std::array<std::string, 4> player_names;
   std::array<std::string, 4> player_homes;
+  // The profiles but player 1's, which players 2 to 4 can take in the game: each one's name and saves' folder.
+  std::vector<std::pair<std::string, std::string>> spare_profiles;
   // The program's folder (the game's files, gxnova.dll, the release's files).
   std::filesystem::path exe_dir;
 

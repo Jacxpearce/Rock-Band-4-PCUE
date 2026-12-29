@@ -66,7 +66,8 @@ The game is drawn by this project's own renderer, not by PS4 graphics emulation.
 Up to **four players**, each with their own controller and instrument. Set them up on the launcher's **Controls** tab.
 
 **A profile for each player:** make profiles with the avatar at the top right, then give each player theirs under
-Controls → Profile. Each profile has its own name, saves and trophies in the game.
+Controls → Profile. Each profile has its own name, saves and trophies in the game. A player left at None joins as
+Guest. Everyone can change to another profile in the game: Start → Change Profile (player 1 only when offline).
 
 | Play with | |
 |---|---|
