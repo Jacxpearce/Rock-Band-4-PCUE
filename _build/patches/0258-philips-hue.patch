@@ -1,4 +1,4 @@
-From 23be436d724463211401f226b33dcaf50a8645ae Mon Sep 17 00:00:00 2001
+From 222d2b85dea107152a74a51dad1fb1c3b22ebe15 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 13:10:15 +0100
 Subject: [PATCH] Stage Kit: Philips Hue lights, through their bridge
@@ -9,12 +9,12 @@ The lights are sent ahead of the song, as the bridge and the lamps take time (Li
 beat. WLED and the broadcast are as they were.
 ---
  CMakeLists.txt                       |   3 +
- src/rb4native/host/hue.cpp           | 251 ++++++++++++++
+ src/rb4native/host/hue.cpp           | 252 ++++++++++++++
  src/rb4native/host/hue.h             |  20 ++
  src/rb4native/host/hue_stream.h      | 488 +++++++++++++++++++++++++++
  src/rb4native/host/settings_page.cpp |  18 +-
- src/rb4native/host/stage_kit.cpp     |  24 +-
- 6 files changed, 798 insertions(+), 6 deletions(-)
+ src/rb4native/host/stage_kit.cpp     |  21 +-
+ 6 files changed, 797 insertions(+), 5 deletions(-)
  create mode 100644 src/rb4native/host/hue.cpp
  create mode 100644 src/rb4native/host/hue.h
  create mode 100644 src/rb4native/host/hue_stream.h
@@ -35,10 +35,10 @@ index fcf4d13..2a8b03d 100644
      src/rb4native/host/camera_shake.h
 diff --git a/src/rb4native/host/hue.cpp b/src/rb4native/host/hue.cpp
 new file mode 100644
-index 0000000..44604d4
+index 0000000..0a5af4e
 --- /dev/null
 +++ b/src/rb4native/host/hue.cpp
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,252 @@
 +// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -265,6 +265,7 @@ index 0000000..44604d4
 +    }
 +    ReadHueLead();
 +    std::thread([] { g_bridge.Run(); }).detach();
++    Log("hue: the songs' lights go to the bridge at %s", g_bridge.m_address.c_str());
 +    return true;
 +}
 +
@@ -861,7 +862,7 @@ index d4e9fbd..8ee5d1b 100644
       {"rb4_volumetric_fog", "Volumetric Fog"},
       {"rb4_bloom", "Bloom"},
 diff --git a/src/rb4native/host/stage_kit.cpp b/src/rb4native/host/stage_kit.cpp
-index fd3c5f6..adc6266 100644
+index fd3c5f6..63d7459 100644
 --- a/src/rb4native/host/stage_kit.cpp
 +++ b/src/rb4native/host/stage_kit.cpp
 @@ -7,6 +7,7 @@
@@ -930,7 +931,7 @@ index fd3c5f6..adc6266 100644
          const char* const kind = venue == kArena ? "an arena" : venue == kSmallClub ? "a small club" : "a big club";
          Log("stage kit: the lights of %s", kind);
      }
-@@ -434,12 +450,14 @@ void PatchStageKit() {
+@@ -434,7 +450,8 @@ void PatchStageKit() {
          g_sender.m_device.leds = leds ? *leds : *ParseLeds("");
          if (colors) g_sender.m_device.colors = *colors;
      }
@@ -940,13 +941,6 @@ index fd3c5f6..adc6266 100644
      const GameCall calls[] = {{kValueCall, kValueAt, reinterpret_cast<void*>(&ValueAt)},
                                {kChartLoadedCall, kChartLoaded, reinterpret_cast<void*>(&ChartLoaded)}};
      if (!RedirectCalls("stage kit", calls)) return;
-     std::thread([] { g_sender.Run(); }).detach();
--    Log("stage kit: sent to %zu receivers and %zu WLED devices", g_sender.m_broadcast.size(), g_sender.m_wled.size());
-+    Log("stage kit: sent to %zu receivers and %zu WLED devices%s", g_sender.m_broadcast.size(), g_sender.m_wled.size(),
-+        g_sender.m_hue ? ", and to a Hue bridge" : "");
- }
- 
- } // namespace rb4
 -- 
 2.43.0
 
