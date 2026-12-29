@@ -172,6 +172,7 @@ function(recomp_launcher_add target)
       "${dir}/page_profile_summary.cpp"
       "${dir}/page_profile_game.cpp"
       "${dir}/page_profile_edit.cpp"
+      "${dir}/hue.cpp"
       "${dir}/page_wled.cpp"
       "${dir}/profile_view.cpp"
       "${dir}/convert.cpp"
