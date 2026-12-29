@@ -2555,6 +2555,27 @@ bool AddStartMenuPage(Bytes& file) {
   return true;
 }
 
+// "See DLC Recommendations" out of the bar with the buttons (helpbar_config.dta), on every screen of a song's results:
+// its (kAction_PageDown go_to_song_recommendations) goes, as other screens have none for a button that does nothing.
+// (The page about them and what the button did: RB4.exe's runtime.cpp, PatchStore.)
+size_t RemoveRecommendations(Script& a) {
+  size_t removed = std::erase_if(a.nodes, [](const Script& n) {
+    return n.IsArray() && n.nodes.size() == 2 && n.nodes[0].Is("kAction_PageDown") && n.nodes[1].Is("go_to_song_recommendations");
+  });
+  for (Script& n : a.nodes) if (n.IsArray()) removed += RemoveRecommendations(n);
+  return removed;
+}
+bool HideRecommendations(Bytes& file) {
+  Reader r(file, false);
+  if (r.U8() != 1) return false;
+  Script root;
+  ReadScriptArray(r, root);
+  if (r.o != file.size() || RemoveRecommendations(root) == 0) return false;
+  file.assign(1, 1);
+  WriteScriptArray(file, root);
+  return true;
+}
+
 // The song's title and artist (shown when a song starts, faded out 3 seconds later) stay for the whole song. Of the two
 // texts' fade out, from 1 at its first frame to 0 at its 30th, the end is 1; and the state it plays in, which goes over
 // to the next in 4 seconds and from there to the one that hides them, takes longer than any song. All of it or, should
@@ -2883,6 +2904,18 @@ std::vector<std::pair<std::string, Bytes>> ScreenFixes(const ArkIndex& index, bo
     if (added) out.emplace_back(start, std::move(script));
     else Log("start menu: not as this knows it, left without our page");
   }
+  const std::string bar = "ui/shared/scripts/helpbar_config.dta_dta_ps4";
+  if (index.Has(bar)) {
+    Bytes script = index.Load(bar);
+    bool hidden = false;
+    try {
+      hidden = HideRecommendations(script);
+    } catch (const std::exception& e) {
+      Log("button bar: %s", e.what());
+    }
+    if (hidden) out.emplace_back(bar, std::move(script));
+    else Log("button bar: not as this knows it, See DLC Recommendations stays");
+  }
   const std::string title = "ui/game/song_artist_overlay.entity_ps4";
   if (song_title && index.Has(title)) {
     Bytes entity = index.Load(title);
@@ -2938,7 +2971,7 @@ void ReadState(const fs::path& folder, Character& c) {
 
 // What the built files hold beyond the characters (ScreenFixes): a new one rebuilds them once.
 constexpr const char* kStampFile = "rb4_mods.txt";
-constexpr const char* kFilesVersion = "screen fixes 21, instruments while playing";
+constexpr const char* kFilesVersion = "screen fixes 22, no store, instruments while playing";
 std::string FilesStamp(bool song_title, ButtonArt buttons) {
   return std::string(kFilesVersion) + (song_title ? ", song title" : "") +
          (buttons == ButtonArt::kColours ? ", buttons without letters" : buttons == ButtonArt::kSteamDeck ? ", Steam Deck buttons" : buttons == ButtonArt::kSwitch ? ", Switch buttons" : "");

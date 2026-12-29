@@ -165,7 +165,8 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Discord status** shows the song and artist you are playing.
 - **Your name in the game** is the launcher's profile name.
 - **On-screen buttons** show the fret colors, or the buttons of your controller.
-- **Main menu:** Quit Game is at the bottom, and Get More Songs is gone, since there is no PlayStation Store on PC.
+- **Main menu:** Quit Game is at the bottom, and Get More Songs is gone, since there is no PlayStation Store on PC. So are
+  Get More Songs in the song list and the DLC suggestions in the results after a song.
 - **Everything of yours** is in `user\` next to the game: saves, characters, online accounts and backups. An older
   version's `userdata\` is moved there. Logs are in `logs\`.
 
