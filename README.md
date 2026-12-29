@@ -264,7 +264,7 @@ component), CMake, Ninja and Git. Then run `_build\build_all.bat`. The first bui
 
 Every build is the next version: it updates `_build\launcher\res\version.h` and the "Latest version" line at the top of
 this file. To publish, attach the zip to a GitHub release tagged with that version (for example `v0.3.7`), and launchers
-offer it as an update. The DLC tab's ForgeTool is copied in when it has been built in `D:\LibForge-RE\LibForge` (its
+offer it as an update. The DLC tab's ForgeTool is copied in when it has been built in `LibForge-RE\LibForge`, next to this folder (its
 `build_forgetool.bat`). Build logs: `_build\build_all.log`, `_build\build.log` and `_build\launcher\launcher_build.log`.
 
 | Folder | What's in it |
