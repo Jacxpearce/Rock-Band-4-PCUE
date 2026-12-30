@@ -7,11 +7,11 @@ Subject: [PATCH] rb4: the mouse in the game's menus, and the settings page
 ---
  CMakeLists.txt                       |   1 +
  src/rb4native/host/lib_pad.cpp       |  27 +-
- src/rb4native/host/mouse_menus.cpp   | 756 +++++++++++++++++++++++++++
+ src/rb4native/host/mouse_menus.cpp   | 755 +++++++++++++++++++++++++++
  src/rb4native/host/runtime.cpp       |   3 +
  src/rb4native/host/settings_page.cpp | 121 ++++-
  src/rb4native/host/settings_page.h   |   4 +
- 6 files changed, 898 insertions(+), 14 deletions(-)
+ 6 files changed, 897 insertions(+), 14 deletions(-)
  create mode 100644 src/rb4native/host/mouse_menus.cpp
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
@@ -105,7 +105,7 @@ new file mode 100644
 index 00000000..353a6abb
 --- /dev/null
 +++ b/src/rb4native/host/mouse_menus.cpp
-@@ -0,0 +1,756 @@
+@@ -0,0 +1,755 @@
 +// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -538,15 +538,14 @@ index 00000000..353a6abb
 +    return out;
 +}
 +
-+// The smallest that the pointer is in; else the nearest one it is just beside (rows have room between them).
++// The target whose middle is nearest the pointer; where those are alike, the smaller one.
 +const Target* Under(const Receivers& targets, Pointer p) {
 +    const Target* best = nullptr;
 +    for (const float more : {0.0f, 10.0f}) {
 +        for (const Target& t : targets) {
 +            if (!t.rect.Has(p, more)) continue;
 +            const float nearer = best ? std::abs(t.rect.MiddleY() - p.y) - std::abs(best->rect.MiddleY() - p.y) : 0.0f;
-+            const bool alike = best && std::abs(t.rect.Area() - best->rect.Area()) < 0.35f * best->rect.Area();
-+            if (!best || (alike || more > 0.0f ? nearer < 0.0f : t.rect.Area() < best->rect.Area())) best = &t;
++            if (!best || nearer < -0.5f || (std::abs(nearer) <= 0.5f && t.rect.Area() < best->rect.Area())) best = &t;
 +        }
 +        if (best) return best;
 +    }
