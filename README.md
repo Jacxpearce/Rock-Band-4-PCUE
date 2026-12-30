@@ -160,6 +160,8 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   changed songs are added when the launcher starts, and deleted ones are removed. A big library takes a while the first time.
 - **Your Rock Band 3 folder:** choose a folder of `rb3con` files under Clone Hero Songs, and it is kept the same way: new
   and changed packages are converted when the launcher starts, and the songs of deleted ones are removed.
+- **Play while songs convert:** choose to wait (the game then starts by itself) or to play now. Playing pauses the
+  conversion, which goes on when you close the game.
 - **Convert customs:** Clone Hero songs, and Rock Band 3 and Rock Band 2 packages (`rb3con`, `rb2con`), become Rock Band 4
   songs, with character moods, camera cuts and lip-sync.
   Older Xbox 360 DLC that would not convert is rebuilt with Onyx first.

@@ -124,7 +124,8 @@ class App {
   bool RefusePlayWithoutSetup();
   // Play with the Online switch on, before this PC is online: asked first ("Play offline"). True when Play waits.
   bool RefusePlayUntilOnline();
-  // Play while songs are converted, installed or scanned: refused, a dialog saying which. True when refused.
+  // Play while songs are converted, installed or read: the player chooses to wait or to play now, the songs left
+  // converted after the game (PollPlaySongs). True when Play waits.
   bool RefusePlayWhileSongs();
   // The user folder Play starts the game with when it goes online (RB4_USER_DIR); empty: the normal one.
   std::filesystem::path OnlineUserFolder() { return play_offline_ ? std::filesystem::path() : online_.Ready(); }
@@ -683,6 +684,23 @@ class App {
   OnlineRun online_;           // the Online tab's switch (Options::online_play)
   void PollOnlineQuestion();   // which friend to join, asked over whatever page is open
   std::string online_asked_;   // the question the dialog is for; empty: none
+  // Play pressed while songs are converted, installed or read: what it waits for, a dialog showing how far they are.
+  enum class PlaySongs {
+    kNo,
+    kCheck,      // the folders are being read: then the game, or the question if there is something to convert
+    kWhenReady,  // all of them
+    kNow,        // the conversion to stop: nothing is converted while the game runs
+  };
+  bool SongsConverting() const;
+  bool SongsBusy() const;
+  std::string SongsProgress() const;
+  void AskPlaySongs();
+  void WaitForSongs(PlaySongs how);
+  void PauseSongsAndPlay();
+  void PollPlaySongs();
+  PlaySongs play_songs_ = PlaySongs::kNo;
+  bool library_paused_ = false;  // the library's making, stopped for the game: it goes on after it
+  bool convert_paused_ = false;  // the same of the Convert tab's songs
   bool play_offline_ = false;  // this Play, asked while not online yet
   // Launcher next (GHWoRRecomp 2026-12-17): another version than the newer one, chosen in Settings > Updates' list. The
   // version being installed (the card's title), and the install itself: the saves backed up first when it is older.

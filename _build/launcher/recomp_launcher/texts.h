@@ -1042,6 +1042,19 @@ struct Texts {
       "stay each time the launcher starts.\n\nYour own Clone Hero files are not moved or deleted.";
   const char* clone_hero_keep = "Keep and change";
   const char* clone_hero_remove = "Remove and change";
+  // Play while songs are converted, installed or read (App::RefusePlayWhileSongs).
+  const char* play_songs_title = "Your songs are not ready yet";
+  const char* play_songs_text =
+      "Wait, and the game starts by itself when they are done. Or play now without the songs that are left: the "
+      "conversion pauses, and goes on when you close the game.";
+  const char* play_songs_install_text = "The game can start by itself when they are done.";
+  const char* play_songs_wait = "Wait, then play";
+  const char* play_songs_now = "Play now";
+  const char* play_songs_waiting = "Waiting for your songs";
+  const char* play_songs_converted = "%d of %d songs converted.";
+  const char* play_songs_installing = "Songs are being installed.";
+  const char* play_songs_checking = "Looking for new and changed songs\xE2\x80\xA6";
+  const char* play_songs_pausing = "Pausing the conversion\xE2\x80\xA6";
   // The folder of Rock Band 3 packages kept in step with the game, on the same section.
   const char* rb3con_title = "Rock Band 3 Songs";
   const char* rb3con_folder = "Your Rock Band 3 (rb3con) folder";

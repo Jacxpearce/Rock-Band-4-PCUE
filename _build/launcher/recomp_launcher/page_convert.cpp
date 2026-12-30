@@ -337,7 +337,10 @@ void App::PollCloneHero() {
     }
     if (!scan.to_make.empty()) {
       const std::filesystem::path forgetool = OnyxProgram(exe_dir_);
-      if (forgetool.empty()) {
+      if (play_songs_ == PlaySongs::kNow) {
+        library_paused_ = true;  // the game is about to start: made after it
+        clone_hero_left_ = int(scan.to_make.size());
+      } else if (forgetool.empty()) {
         clone_hero_note_ = t_.convert_no_onyx;
       } else {
         // Their source, for ForgeTool's game_origin and the game's song list.
