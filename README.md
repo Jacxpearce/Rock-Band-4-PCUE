@@ -128,6 +128,9 @@ They are in the main menu too: Settings > **RB4PC Settings**.
 - **Lyrics Color:** the color of the karaoke lyrics as they are sung.
 - **Skip Song Outro** (Gameplay > More Options): back to the Music Library at once after a song, without the closing shot.
   Off by default. Online the shot always plays.
+- **Vocal Overdrive Anytime** (Gameplay > More Options): a singer's Overdrive button (Back, View or the touchpad)
+  activates it anywhere in the song, not only in the sections for it. The voice still needs those. Off by default, and
+  always off online.
 
 Songs played below 100% speed, with autoplay, in Drunk Mode, on bass with Two Guitars, or on KEYS don't save a score.
 
