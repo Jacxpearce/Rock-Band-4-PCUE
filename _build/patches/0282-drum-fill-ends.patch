@@ -1,12 +1,11 @@
 From 6da7d6ec3c8c9612d149f3f754dfb9d37f613216 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 21:00:04 -0500
-Subject: [PATCH] drum fills: a fill that ends where the song has two other
- notes for the hands no longer makes three
+Subject: [PATCH] drum fills: keep activation hits to one cymbal
 
 ---
- src/rb4native/host/play_options.cpp | 65 +++++++++++++++++++++++++++++
- 1 file changed, 65 insertions(+)
+ src/rb4native/host/play_options.cpp | 70 +++++++++++++++++++++++++++++++
+ 1 file changed, 70 insertions(+)
 
 diff --git a/src/rb4native/host/play_options.cpp b/src/rb4native/host/play_options.cpp
 index fd523e63..610030ee 100644
@@ -16,19 +15,17 @@ index fd523e63..610030ee 100644
  
  #include <algorithm>
  #include <atomic>
-+#include <bit>
++#include <cstdlib>
  #include <cstring>
  #include <fstream>
  #include <unordered_map>
-@@ -292,9 +293,73 @@ SYSV void MakeTrack(u8* song, s32 track, s32 unk_1) {
+@@ -292,9 +293,78 @@ SYSV void MakeTrack(u8* song, s32 track, s32 unk_1) {
      Log("Two Guitars: the bass has the guitar's notes");
  }
  
 +// ---- The drum fills' ends ----
-+// While a song loads, 1220a40 puts the notes of the game's own fills among the drums' (dynamicdrumfills.mid), each fill
-+// ending on the green cymbal that starts Overdrive. Where the song has two other notes for the hands there, that made
-+// three. Of these the one that is not the snare, or the right one of two, is that cymbal now: as many notes, and the
-+// same points.
++// After 1220a40 adds the game's fill notes, remove any yellow or blue lane at the same tick as its green Overdrive
++// activation cymbal. The kick and snare remain, so an activation hit never asks for two cymbals at once.
 +constexpr u64 kAddFills = 0x1220A40, kTrackOfType = 0x8FB290;
 +
 +struct GemList {
@@ -53,8 +50,9 @@ index fd523e63..610030ee 100644
 +static_assert(sizeof(Fill) == 12);
 +
 +SYSV void AddFills(u8* song) {
-+    constexpr u32 kGreen = 16, kHands = 2 | 4 | 8;
-+    constexpr u16 kCymbal = 8;
++    Game<SYSV void(u8*)>(kAddFills)(song);
++
++    constexpr u32 kGreen = 16, kOtherCymbals = 4 | 8;
 +    u8* data = *reinterpret_cast<u8**>(song + 0x138);
 +    const s32 drums = data ? Game<SYSV s32(u8*, s32)>(kTrackOfType)(data, 0) : -1;
 +    if (drums >= 0) {
@@ -67,25 +65,31 @@ index fd523e63..610030ee 100644
 +            if (fill->big_rock_ending) continue;
 +            for (GemList* list = lists; list < lists + 4; ++list) {
 +                constexpr s32 kNear = 15; // a fill's end is rounded to 30 ticks
-+                u32 lanes = 0;
-+                GemList::Gem* last = nullptr;
 +                auto* gem = std::lower_bound(list->begin, list->end, fill->end - kNear,
 +                                             [](const GemList::Gem& g, s32 tick) { return g.tick < tick; });
++                s32 activation_tick = 0;
++                bool found_green = false;
 +                for (; gem != list->end && gem->tick <= fill->end + kNear; ++gem) {
-+                    lanes |= gem->lanes;
-+                    if ((gem->lanes & kHands) && (!last || gem->lanes > last->lanes)) last = gem;
++                    if ((gem->lanes & kGreen) &&
++                        (!found_green || std::abs(gem->tick - fill->end) < std::abs(activation_tick - fill->end))) {
++                        activation_tick = gem->tick;
++                        found_green = true;
++                    }
 +                }
-+                if ((lanes & kGreen) || std::popcount(lanes & kHands) < 2) continue;
-+                last->lanes = (last->lanes & ~std::bit_floor(last->lanes)) | kGreen;
-+                last->flags |= kCymbal;
-+                ++changed;
++                if (!found_green) continue;
++                gem = std::lower_bound(list->begin, list->end, activation_tick,
++                                       [](const GemList::Gem& g, s32 tick) { return g.tick < tick; });
++                for (; gem != list->end && gem->tick == activation_tick; ++gem) {
++                    if (gem->lanes & kOtherCymbals) {
++                        gem->lanes &= ~kOtherCymbals;
++                        ++changed;
++                    }
++                }
 +            }
 +        }
-+        if (changed) Log("drum fills: %d ends had three notes for two hands", changed);
++        if (changed) Log("drum fills: removed %d extra cymbal notes from activation hits", changed);
 +    }
-+    Game<SYSV void(u8*)>(kAddFills)(song);
 +}
-+
  } // namespace
  
  void PatchPlayOptions() {
