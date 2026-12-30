@@ -41,6 +41,7 @@
 #include <cstdlib>
 #include <cwchar>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 #include <string>
 #include <unordered_map>
@@ -537,6 +538,94 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
   bool primed = false;
   int idle_frames = 0;
   float scale = 0.0f;
+  auto draw_frame = [&] {
+    int pixel_width = 0;
+    int pixel_height = 0;
+    SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height);
+    if (float s = ScaleFor(pixel_width, pixel_height); s != scale) {
+      scale = s;
+      ui::SetScale(scale);
+      ui::ReleasePictures();
+    }
+    // The controller navigates once the buttons held at the start are up, and not while a key is being
+    // assigned (B cancels that, App::OnKeyCapture).
+    // A controller button held when the window opened (the A that started the launcher from Big Picture) must
+    // not press anything; neither must the one just assigned on the Gamepad page (App::GamepadLocked), nor the
+    // one that quit the game.
+    if (!primed && !ui::AnyGamepadButtonDown()) {
+      primed = true;
+    }
+    if (!primed && !logged_unprimed && returned_at && SDL_GetTicks() - returned_at > 3000) {
+      // Still a button or a trigger read as held, 3 s after the game: a controller resting pressed would keep the
+      // controller from navigating.
+      logged_unprimed = true;
+      std::string held;
+      for (int key = ImGuiKey_GamepadStart; key <= ImGuiKey_GamepadR3; ++key) {
+        if (ImGui::IsKeyDown(ImGuiKey(key))) {
+          held += std::string(held.empty() ? "" : ", ") + ImGui::GetKeyName(ImGuiKey(key));
+        }
+      }
+      launcher::Log("the controller does not navigate yet: %s held", held.c_str());
+    }
+    if (app.page() != logged_page) {
+      logged_page = app.page();
+      launcher::Log("page: %s", launcher::PageName(logged_page));
+    }
+    // Nor while the on-screen keyboard is open (ui/keyboard.h): it alone reads the controller and the keyboard.
+    const bool typing = ui::KeyboardOpen();
+    if (primed && !app.Listening() && !app.GamepadLocked() && !app.GameRunning() && !typing) {
+      io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    } else {
+      io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+    }
+    if (typing) {
+      io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+    } else {
+      io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    }
+
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+    app.Frame(ImVec2(float(pixel_width), float(pixel_height)));
+    ImGui::Render();
+    ui::gfx::BeginFrame(ui::col::kBackground);
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    ui::gfx::Present();
+  };
+  // While the player moves or resizes the window, Windows does not return from the message it does that in, so nothing below
+  // runs: the launcher stood still, and a screen with G-Sync, which follows it, went down to a few frames a second, the
+  // window moving in jerks. So it draws from there (Windows' paint messages come once the mouse's are done, and each
+  // Present waits for the screen).
+  int moving_width = 0, moving_height = 0;
+  auto draw_moving = [&] {
+    if (!shown || hidden || !ImGui::GetCurrentContext() || ImGui::GetCurrentContext()->WithinFrameScope) return;
+    GUITHREADINFO info{};
+    info.cbSize = sizeof(info);
+    if (!GetGUIThreadInfo(GetCurrentThreadId(), &info) || !(info.flags & GUI_INMOVESIZE) || info.hwndMoveSize != hwnd) return;
+    launcher::Heartbeat();
+    int width = 0, height = 0;
+    SDL_GetWindowSizeInPixels(window, &width, &height);
+    if (width <= 0 || height <= 0) return;
+    if (width != moving_width || height != moving_height) {
+      moving_width = width;
+      moving_height = height;
+      ui::gfx::Resize(width, height);
+    }
+    draw_frame();
+    InvalidateRect(hwnd, nullptr, FALSE);  // and the next one
+  };
+  struct MovingWatch {
+    std::function<void()> draw;
+    SDL_ThreadID thread = SDL_GetCurrentThreadID();
+    static bool SDLCALL On(void* self, SDL_Event* event) {
+      auto* watch = static_cast<MovingWatch*>(self);
+      if (event->type == SDL_EVENT_WINDOW_EXPOSED && SDL_GetCurrentThreadID() == watch->thread) watch->draw();
+      return true;
+    }
+    explicit MovingWatch(std::function<void()> to_draw) : draw(std::move(to_draw)) { SDL_AddEventWatch(On, this); }
+    ~MovingWatch() { SDL_RemoveEventWatch(On, this); }
+  } moving_watch(draw_moving);
   for (;;) {
     // The watchdog's heartbeat (launcher_log.h); while the game runs the launcher waits for it on purpose.
     launcher::Heartbeat();
@@ -773,8 +862,6 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
       continue;
     }
 
-    int pixel_width = 0;
-    int pixel_height = 0;
     if (!shown) {
       // Shown before its first frame, which is then drawn at the size it has on screen: drawn while hidden it was at
       // the windowed size, and a full screen showed it for a moment in its corner on black. Its background picture
@@ -788,57 +875,7 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
       SDL_GetWindowSizeInPixels(window, &shown_width, &shown_height);
       if (shown_width > 0 && shown_height > 0) ui::gfx::Resize(shown_width, shown_height);
     }
-    SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height);
-    if (float s = ScaleFor(pixel_width, pixel_height); s != scale) {
-      scale = s;
-      ui::SetScale(scale);
-      ui::ReleasePictures();
-    }
-    // The controller navigates once the buttons held at the start are up, and not while a key is being
-    // assigned (B cancels that, App::OnKeyCapture).
-    // A controller button held when the window opened (the A that started the launcher from Big Picture) must
-    // not press anything; neither must the one just assigned on the Gamepad page (App::GamepadLocked), nor the
-    // one that quit the game.
-    if (!primed && !ui::AnyGamepadButtonDown()) {
-      primed = true;
-    }
-    if (!primed && !logged_unprimed && returned_at && SDL_GetTicks() - returned_at > 3000) {
-      // Still a button or a trigger read as held, 3 s after the game: a controller resting pressed would keep the
-      // controller from navigating.
-      logged_unprimed = true;
-      std::string held;
-      for (int key = ImGuiKey_GamepadStart; key <= ImGuiKey_GamepadR3; ++key) {
-        if (ImGui::IsKeyDown(ImGuiKey(key))) {
-          held += std::string(held.empty() ? "" : ", ") + ImGui::GetKeyName(ImGuiKey(key));
-        }
-      }
-      launcher::Log("the controller does not navigate yet: %s held", held.c_str());
-    }
-    if (app.page() != logged_page) {
-      logged_page = app.page();
-      launcher::Log("page: %s", launcher::PageName(logged_page));
-    }
-    // Nor while the on-screen keyboard is open (ui/keyboard.h): it alone reads the controller and the keyboard.
-    const bool typing = ui::KeyboardOpen();
-    if (primed && !app.Listening() && !app.GamepadLocked() && !app.GameRunning() && !typing) {
-      io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-    } else {
-      io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
-    }
-    if (typing) {
-      io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
-    } else {
-      io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    }
-
-    ImGui_ImplDX11_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
-    ImGui::NewFrame();
-    app.Frame(ImVec2(float(pixel_width), float(pixel_height)));
-    ImGui::Render();
-    ui::gfx::BeginFrame(ui::col::kBackground);
-    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-    ui::gfx::Present();
+    draw_frame();
     if (choosing) SDL_Delay(1);  // covered whole, Present may not wait for the screen
     last_drawn = SDL_GetTicks();
     // Drawing all the time for 10 s (more than 30 frames a second): which events kept it so.
