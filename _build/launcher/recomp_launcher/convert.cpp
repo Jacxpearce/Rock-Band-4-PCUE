@@ -922,7 +922,8 @@ const char* KnownName(const std::string& written) {
   return nullptr;
 }
 
-// A source's name, as the game shows it: rb4_sources.txt's, the built-in one, else made of the code.
+}  // namespace
+
 std::string SourceName(const fs::path& exe_dir, const std::string& code) {
   {
     std::ifstream in(exe_dir / "rb4_sources.txt");
@@ -966,6 +967,8 @@ std::string SourceName(const fs::path& exe_dir, const std::string& code) {
   }
   return name;
 }
+
+namespace {
 
 // A source's name as a folder's: without the characters Windows does not allow, nor a dot or space at its end.
 fs::path SourceFolderName(const std::string& name) {

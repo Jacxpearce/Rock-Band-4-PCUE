@@ -541,6 +541,7 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
     // The watchdog's heartbeat (launcher_log.h); while the game runs the launcher waits for it on purpose.
     launcher::Heartbeat();
     launcher::SetWaiting(app.GameRunning());
+    if (launcher::game::kHasWebServer) app.WebTick();
     // Microsoft GameInput installed from the Controls page (Xbox One guitars): SDL looks for it as its gamepad
     // subsystem starts, so the subsystem starts again.
     bool gameinput_installed = false;

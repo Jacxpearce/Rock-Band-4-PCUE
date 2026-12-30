@@ -280,6 +280,8 @@ void App::PollDlcFolder() {
     if (dlc_relist_) {
       dlc_relist_ = false;
       ListDlc();
+    } else if (game::kHasWebServer) {
+      WebSongsChanged();
     }
   }
   // The copies deleted: what was freed, and both lists read again (the folder's packages take the copies' place).

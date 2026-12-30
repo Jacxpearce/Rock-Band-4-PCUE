@@ -643,6 +643,7 @@ std::string App::UpdatedFromArgument() const {
 
 void App::GameStarted() {
   result_ = Result::kNone;
+  if (game::kHasWebServer) WebGameStarts();
   play_offline_ = false;
   CloseMicMeter();
   game_running_ = true;
@@ -753,6 +754,7 @@ const char* PageName(Page page) {
 }
 
 void App::WaitForTasks() {
+  if (game::kHasWebServer) WebStop();
   StopDlcScans();  // closing: the DLC's sizes and previews are not waited for (the next start reads them)
   WaitLogged(achievements_loading_, "the achievements' reading");
   WaitLogged(data_import_task_, "the data move");

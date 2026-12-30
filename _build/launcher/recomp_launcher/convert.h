@@ -59,6 +59,8 @@ std::string SourceCode(const std::string& name);
 bool KnownSource(const std::string& typed, std::string* code, std::string* name);
 // The source of an add-on of one song, as the game shows it; empty for a pack of several.
 std::string SourceOfAddOn(const std::filesystem::path& exe_dir, const std::filesystem::path& addon);
+// A source's name, as the game shows it: rb4_sources.txt's, the built-in one, else made of the code.
+std::string SourceName(const std::filesystem::path& exe_dir, const std::string& code);
 // rb4_sources.txt next to the game ("code = Name" lines): the name the game's song list shows for a source of the
 // player's (RB4Native.exe, song_sources.cpp). The code's line is replaced, the others kept.
 void SaveSourceName(const std::filesystem::path& exe_dir, const std::string& code, const std::string& name);

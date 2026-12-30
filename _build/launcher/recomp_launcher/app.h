@@ -53,6 +53,11 @@ struct OptionRow;
 #include "texts.h"
 #include "ui/ui.h"
 
+namespace launcher::web {
+struct People;
+class Server;
+}
+
 namespace launcher {
 
 // The launcher's version (res/version.h), shown in the sidebar and the Updates page.
@@ -135,6 +140,9 @@ class App {
   // The game exited (the launcher shows again): back on the Play page with PLAY focused, the achievements read
   // again, and a notice when the exit code is not 0.
   void GameExited(uint32_t exit_code);
+  // The web page that controls the game (game::kHasWebServer, web/app_web.cpp): its server started, stopped and served,
+  // each turn of main.cpp's loop.
+  void WebTick();
   // Play could not start the game (main.cpp): why, and the system's code ("" for none), in a notice on Home.
   void StartFailed(std::string why, std::string code);
   // Cancel on "Starting the game…" (its button, Escape): main.cpp ends the game that is starting.
@@ -420,6 +428,16 @@ class App {
   float updates_bottom_ = 0.0f;                          // where UpdatesCategory's rows ended
   // A Settings category's or Mods section's rows (page_settings.cpp), for `o` (the defaults' too: GXNova's reset).
   void SettingsRowsOf(Page page, Options& o, std::vector<OptionRow>& rows);
+  // The web page's (web/app_web.cpp): whether it is on; its port's and its address's rows; the folder of this game's
+  // log; its songs read again; its end.
+  bool WebServerOn() const;
+  std::vector<OptionRow> WebRows(const Options& o);
+  web::People WebPeople() const;
+  void WebGameStarts();
+  void WebSongsChanged();
+  void WebStop();
+  std::shared_ptr<web::Server> web_;
+  std::filesystem::path web_logs_;
   // GXNova's Settings (page_settings_board.cpp, Gustavo's 2026-12-11 design): its sections (General is the Game
   // category with Online under it), the page, and Updates' own (page_updates.cpp).
   struct SettingsSection {
@@ -1035,6 +1053,12 @@ class App {
   void SwitchProfile(const std::string& id);
   std::string ProfileHome(const std::string& id) const;  // a profile's folder in user\home\ ("1000" or its id)
   int PlayerOf(const std::string& id) const;             // the player a profile is (1-4), 0 none
+  // Who player `player` (1-4) is: their profile, null without one; and their name, "" for "Player 2" to "Player 4".
+  const profiles::Profile* PlayerProfile(int player) const;
+  std::string PlayerName(int player) const;
+  // Who one of players 2 to 4 is, into `o`: "profile:<id>", "name:<a name>" (for the game only) or "" for nobody in
+  // particular. False when there is no such profile or name, or when it is player 1's.
+  bool GivePlayer(Options& o, int player, const std::string& who) const;
   void ForgetPlayerProfile(const std::string& id);       // deleted: no player's, its saves to the Recycle Bin
   std::string UsedText(int64_t unix_time) const;    // "Usado ayer"
   std::string WhenText(int64_t unix_time) const;    // "hoy", "ayer", "3 de diciembre" ("... de 2025" in another year)

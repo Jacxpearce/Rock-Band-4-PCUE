@@ -1062,6 +1062,11 @@ struct Texts {
   const char* controls_profile_desc =
       "Whose profile player %s plays with: the name in the game, the saves and the trophies. Profiles another player has "
       "are not listed. Make more with the avatar at the top.";
+  const char* controls_guest_desc = " \"Another name\" is for the game only: no saves, trophies or statistics of its own.";
+  const char* controls_guest_type = "Another name\xE2\x80\xA6";
+  const char* controls_guest_name = "Name";
+  const char* controls_guest_sheet = "A name for the game only, without a profile.";
+  const char* controls_guest_invalid = "Type a name.";
   const char* profiles_players = "Player 1 plays with the current profile. Give players 2 to 4 theirs in Controls.";
   const char* controls_instrument_desc = "What player %s plays in the game: Vocals (a controller), Guitar or Drums.";
   const char* controls_auto_strum_desc = "On, pressing a fret plays the note: no strumming needed.";
