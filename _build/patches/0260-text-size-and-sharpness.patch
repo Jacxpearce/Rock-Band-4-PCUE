@@ -1,8 +1,8 @@
 From 73f52f63bc4ca2aac61f79919f1a317639f7d7a0 Mon Sep 17 00:00:00 2001
 From: Phaedrus88 <374976131+Phaedrus88@users.noreply.github.com>
 Date: Mon, 28 Dec 2026 19:21:32 -0800
-Subject: [PATCH] rb4: the game's text is as large above 1920x1080 as at it,
- and its letters are sharp there
+Subject: [PATCH] rb4: text stays the same size at all resolutions, and its
+ letters are sharp above 1080p
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -10,8 +10,8 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  src/rb4/renderer/backend.cpp     | 18 ++++++
  src/rb4/renderer/font_enlarge.h  | 97 ++++++++++++++++++++++++++++++++
  src/rb4native/host/runtime.cpp   |  2 +
- src/rb4native/host/text_size.cpp | 41 ++++++++++++++
- 5 files changed, 160 insertions(+)
+ src/rb4native/host/text_size.cpp | 39 +++++++++++++
+ 5 files changed, 158 insertions(+)
  create mode 100644 src/rb4/renderer/font_enlarge.h
  create mode 100644 src/rb4native/host/text_size.cpp
 
@@ -199,25 +199,23 @@ new file mode 100644
 index 00000000..ad2938e5
 --- /dev/null
 +++ b/src/rb4native/host/text_size.cpp
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,39 @@
 +// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +// The size of the game's text. A text marked "pixel_accurate" (nearly all of the menus' and the HUD's) is drawn a pixel
 +// of its font to a pixel of the picture: its scale is the design's height (the renderer's +0x04, 1080) by the picture's
 +// (+0x8c). The fonts are only there for 1920x1080, so at 3840x2160 every word is half as large. Six places work that
-+// scale out (its measure, its wrapping, its meshes); above 1080 lines each reads the design's height twice instead,
-+// which is 1, what it is at 1920x1080. (The larger letters stay sharp: rb4/renderer/font_enlarge.h.)
++// scale out (its measure, its wrapping, its meshes); use the design height in both places so text keeps the same
++// relative size at every render height. (The larger letters stay sharp: rb4/renderer/font_enlarge.h.)
 +
 +#include <cstring>
 +
-+#include "rb4/launcher_mode.h"
 +#include "rb4native/host/redirect.h"
 +
 +namespace rb4 {
 +
 +void PatchTextSize() {
-+    if (Rb4::LauncherRenderSize().second <= 1080) return;
 +    // add <the renderer>, 0x8c in five of them, vcvtsi2ss xmm1, xmm1, [rax+0x8c] in the other: the 0x8c.
 +    struct Place {
 +        u64 at;
