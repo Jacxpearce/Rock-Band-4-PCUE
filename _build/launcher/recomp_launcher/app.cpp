@@ -2,6 +2,7 @@
 // controller's shortcuts.
 
 #include "app.h"
+#include "file_picker.h"
 
 #include <SDL3/SDL_messagebox.h>
 
@@ -912,7 +913,9 @@ void App::Frame(ImVec2 size) {
       KeyboardBeginFrame(ConnectedDevice().kind != 1);
     }
   }
+  SetFilePickerController(gamepad_used_);
   FrameContents(size);
+  FilePickerWindow(size);
   // Over every window: the page fading in after it changed (launcher 3.18), then the focus outline (ui.h), which slides
   // from the item that had the focus. Not over "Starting the game…".
   if (!game_running_) {

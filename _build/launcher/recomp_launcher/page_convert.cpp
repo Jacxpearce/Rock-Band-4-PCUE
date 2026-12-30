@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "app.h"
+#include "file_picker.h"
 #include "convert.h"
 #include "dlc.h"
 #include "game.h"
@@ -104,7 +105,7 @@ constexpr ImU32 kBoardRowText = Hex(0xE9E1DC);
 void App::BrowseConvertFolder() {
   // As BrowseDlc: the dialog answers on a thread of its own, PollConvert takes what was chosen on the UI thread.
   auto* holder = new std::shared_ptr<PathsDialog>(convert_dialog_);
-  SDL_ShowOpenFolderDialog(
+  ShowOpenFolderDialog(
       [](void* userdata, const char* const* folders, int) {
         auto* result = static_cast<std::shared_ptr<PathsDialog>*>(userdata);
         if (folders) {
@@ -124,7 +125,7 @@ void App::BrowseConvertFiles() {
   static const SDL_DialogFileFilter kFilters[] = {{"Clone Hero song (.sng, song.ini)", "sng;ini"}};
 #endif
   auto* holder = new std::shared_ptr<PathsDialog>(convert_dialog_);
-  SDL_ShowOpenFileDialog(
+  ShowOpenFileDialog(
       [](void* userdata, const char* const* files, int) {
         auto* result = static_cast<std::shared_ptr<PathsDialog>*>(userdata);
         if (files) {
@@ -217,7 +218,7 @@ void App::PollConvert() {
 void App::BrowseCloneHero() {
   // As BrowseDlc: the dialog answers on a thread of its own, PollCloneHero takes the folder.
   auto* holder = new std::shared_ptr<DialogResult>(clone_hero_dialog_);
-  SDL_ShowOpenFolderDialog(
+  ShowOpenFolderDialog(
       [](void* userdata, const char* const* folders, int) {
         auto* result = static_cast<std::shared_ptr<DialogResult>*>(userdata);
         if (folders && folders[0]) {

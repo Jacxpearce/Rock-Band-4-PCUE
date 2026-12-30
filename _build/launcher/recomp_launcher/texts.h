@@ -1411,6 +1411,32 @@ struct Texts {
   const char* gx_data_ready_text;  // %d: profiles copied, %d: items moved, %d: seconds before the new start
   const char* gx_restart_now;
   const char* gx_data_failed_title;
+
+  // The launcher's own file and folder dialog (file_picker.cpp).
+  const char* picker_folder;
+  const char* picker_file;
+  const char* picker_files;  // a button too, how many after it: "(3)"
+  const char* picker_places;  // over the list of the player's folders and drives
+  const char* picker_use_folder;
+  const char* picker_open;
+  const char* picker_mark;
+  const char* picker_mark_all;
+  const char* picker_show_hidden;
+  const char* picker_hide_hidden;
+  const char* picker_reading;
+  const char* picker_empty;
+  const char* picker_no_folders;
+  const char* picker_no_files;
+  const char* picker_unreadable;
+  const char* picker_files_here;  // %d: how many
+  const char* picker_not_shown;  // %d: how many
+  const char* picker_home;
+  const char* picker_downloads;
+  const char* picker_documents;
+  const char* picker_desktop;
+  const char* picker_game_folder;
+  const char* picker_sd_card;
+  const char* picker_file_system;
 };
 
 // The Windows display language as an XLanguage id, like the SDK's user_language: 1 English, 3 German,

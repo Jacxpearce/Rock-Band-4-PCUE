@@ -4,6 +4,7 @@
 // pages draw with (the avatars, their pickers).
 
 #include "app.h"
+#include "file_picker.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -382,7 +383,7 @@ void App::BrowsePhoto() {
   static SDL_DialogFileFilter filters[1];
   filters[0] = {"JPG, PNG", "jpg;jpeg;png;bmp;gif;webp;heic"};
   auto* holder = new std::shared_ptr<DialogResult>(photo_dialog_);
-  SDL_ShowOpenFileDialog(
+  ShowOpenFileDialog(
       [](void* userdata, const char* const* files, int) {
         auto* result = static_cast<std::shared_ptr<DialogResult>*>(userdata);
         if (files && files[0]) {
@@ -437,6 +438,11 @@ void App::DrawAvatar(ImVec2 pos, float size, std::string_view avatar, ImTextureI
 void App::ProfileDialogs(ImVec2 size) {
   PollPhoto();
   if (profile_dialog_ == ProfileDialog::kNone) {
+    return;
+  }
+  // The photo's own dialog takes this one's place, which opens again after it.
+  if (FilePickerOpen()) {
+    profile_dialog_opened_ = false;
     return;
   }
   constexpr const char* kPopup = "##profiles";

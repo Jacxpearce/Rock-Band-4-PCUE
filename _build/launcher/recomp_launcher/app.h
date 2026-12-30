@@ -235,6 +235,7 @@ class App {
   void AskOpenUrl(const char* url, ui::Icon icon = ui::Icon::kGlobe);
   void AskQuit();
   void ConfirmWindow(ImVec2 size);
+  void FilePickerWindow(ImVec2 size);  // file_picker.cpp
   ConfirmDialog confirm_;
   uint64_t online_internet_copied_at_ = 0;  // the same for the Internet row
   uint64_t online_copied_at_ = 0;  // Settings > Online: when "Your address" was copied (its line says so for 2 s)

@@ -128,6 +128,7 @@ function(recomp_launcher_add target)
   set(dll ${target}_dll)
   add_library(${dll} SHARED
       "${dir}/main.cpp"
+      "${dir}/file_picker.cpp"
       "${dir}/launcher_log.cpp"
       "${dir}/app.cpp"
       "${dir}/shell.cpp"
