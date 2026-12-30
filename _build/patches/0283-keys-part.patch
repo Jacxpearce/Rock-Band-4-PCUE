@@ -1,4 +1,4 @@
-From 38c7f183f2a97a691f1f51c4f2ebd7a6cb224593 Mon Sep 17 00:00:00 2001
+From f9018272cbbbc0c2df68dfdd88e3c71856bb0c7b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 21:00:05 -0500
 Subject: [PATCH] rb4native: KEYS in the part picker: Rock Band 3's keys on the
@@ -11,9 +11,9 @@ Subject: [PATCH] rb4native: KEYS in the part picker: Rock Band 3's keys on the
  src/rb4native/host/keys_chart.cpp       | 92 +++++++++++++++++++++++++
  src/rb4native/host/keys_chart.h         | 39 +++++++++++
  src/rb4native/host/lib_files.cpp        |  7 +-
- src/rb4native/host/runtime.cpp          |  4 +-
+ src/rb4native/host/runtime.cpp          | 10 ++-
  src/rb4native/host/song_sources.cpp     |  2 +
- 8 files changed, 220 insertions(+), 8 deletions(-)
+ 8 files changed, 225 insertions(+), 9 deletions(-)
  create mode 100644 src/rb4native/host/keys_chart.cpp
  create mode 100644 src/rb4native/host/keys_chart.h
 
@@ -365,7 +365,7 @@ index cffc191f..0b8b7768 100644
  SYSV s32 sceKernelFstat(s32 fd, Stat* out) {
      auto file = Get(fd);
 diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
-index 147dadbd..c47d16c7 100644
+index 147dadbd..8cc871c9 100644
 --- a/src/rb4native/host/runtime.cpp
 +++ b/src/rb4native/host/runtime.cpp
 @@ -29,6 +29,7 @@
@@ -376,7 +376,23 @@ index 147dadbd..c47d16c7 100644
  #include "rb4native/host/intro.h"
  #include "rb4native/host/log.h"
  #include "rb4native/host/menu_music.h"
-@@ -331,7 +332,8 @@ SYSV void BotPoll(u8* self, s32 tick) {
+@@ -301,10 +302,14 @@ s32 BotTrackType(const u8* self) {
+     return *reinterpret_cast<const s32*>(tracks[0] + size_t(track) * 0x38 + 0x2C);
+ }
+ 
+-bool InOnlineSession() {
++} // namespace
++
++bool InOnlineSession() {  // keys_chart.cpp and expert_plus_menu.cpp ask too
+     return *reinterpret_cast<const u8*>(g_image.base + 0x1B156A0 + 0x8990) != 0;  // as start_menu.cpp
+ }
+ 
++namespace {
++
+ // Whether online another player's (Player: its user +0x508, local or not at 0xC0 of its table, its beatmatcher through
+ // +0x6A0) `matcher` is this one. Their flag is not ours: it plays their notes as they played them
+ // (rb4/replacements/online_song.cpp, PlayNotes), so all of this leaves the game's autoplay as it is there.
+@@ -331,7 +336,8 @@ SYSV void BotPoll(u8* self, s32 tick) {
      ApplyToBeatmatcher(self);
      if (!IsAnothers(self)) {
          // With Two Guitars the bass's notes are not the song's: a bass played here, not a friend's shown here, has no score.
