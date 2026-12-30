@@ -99,6 +99,8 @@ class Conversion {
     size_t current = 0;  // the song being converted
     double seconds = 0.0;
     std::filesystem::path log;  // the current or last song's Onyx output
+    // Not empty: it stopped as this drive has little room left. The songs not made are kSkipped.
+    std::string full_drive;
   };
 
   Conversion() = default;

@@ -37,6 +37,16 @@ std::filesystem::path PathOf(const std::string& utf8) {
   return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
 }
 
+// The songs a full drive kept from being converted: the list to go on with, once there is room.
+std::vector<ConvertSource> SongsLeft(const Conversion::Progress& progress) {
+  std::vector<ConvertSource> left;
+  if (progress.state == Conversion::State::kRunning || progress.full_drive.empty()) return left;
+  for (const Conversion::Song& song : progress.songs) {
+    if (song.state == Conversion::SongState::kSkipped) left.push_back(song.source);
+  }
+  return left;
+}
+
 std::string Format(const char* format, const std::string& a) {
   char text[1024];
   std::snprintf(text, sizeof(text), format, a.c_str());
@@ -145,8 +155,9 @@ void App::AddConvertPaths(std::vector<std::string> paths) {
   }
   // Songs of a conversion that ended make way for the new ones.
   if (conversion_.Get().state != Conversion::State::kIdle) {
+    std::vector<ConvertSource> left = SongsLeft(conversion_.Get());
     conversion_.Reset();
-    convert_list_.clear();
+    convert_list_ = std::move(left);
   }
   convert_pending_.insert(convert_pending_.end(), paths.begin(), paths.end());
   if (convert_scan_.valid()) return;  // taken when the search under way ends
@@ -341,6 +352,7 @@ void App::PollCloneHero() {
       if (clone_hero_left_ > 0) {
         std::snprintf(text, sizeof(text), t_.clone_hero_stopped, clone_hero_left_);
         clone_hero_note_ += text;
+        if (!progress.full_drive.empty()) clone_hero_note_ += " " + Format(t_.convert_drive_full, progress.full_drive);
         // A folder or a source changed meanwhile waits for Continue too, which reads the library again.
         clone_hero_folder_ = CloneHeroFolder(exe_dir_);
         clone_hero_rescan_ = false;
@@ -360,6 +372,7 @@ void App::PollCloneHero() {
 }
 
 void App::StartConversion() {
+  if (std::vector<ConvertSource> left = SongsLeft(conversion_.Get()); !left.empty()) convert_list_ = std::move(left);
   if (convert_list_.empty() || conversion_.Get().state == Conversion::State::kRunning) return;
   const std::filesystem::path onyx = OnyxProgram(exe_dir_);
   const std::filesystem::path output = ConvertOutput(exe_dir_, dlc_library_);
@@ -411,6 +424,7 @@ void App::ConvertPage(const ImRect& rect) {
   const Conversion::Progress progress = conversion_.Get();
   const bool running = progress.state == Conversion::State::kRunning;
   const bool ended = progress.state == Conversion::State::kDone || progress.state == Conversion::State::kCancelled;
+  const int left_songs = ended ? int(SongsLeft(progress).size()) : 0;
   const bool scanning = convert_scan_.valid();
   const std::filesystem::path onyx = OnyxProgram(exe_dir_);
   const std::filesystem::path output = ConvertOutput(exe_dir_, dlc_library_);
@@ -476,7 +490,7 @@ void App::ConvertPage(const ImRect& rect) {
 #endif
 
     // The buttons: Convert (the main one, once there are songs), then the two ways to add some; Stop while it runs.
-    const int waiting = int(convert_list_.size());
+    const int waiting = left_songs ? left_songs : int(convert_list_.size());
     ButtonSpec main_spec{ButtonKind::kPrimary, Type{Font::kSemiBold, 15}, 44, 18, 10, Icon::kArrowRight, 16, 2.2f};
     main_spec.icon_after = true;
     if (running) {
@@ -489,7 +503,7 @@ void App::ConvertPage(const ImRect& rect) {
       ids.push_back({first, first});
       y += Px(44.0f) + Px(12.0f);
     } else {
-      const bool can = ok && waiting > 0 && !scanning && !ended;
+      const bool can = ok && waiting > 0 && !scanning && (!ended || left_songs > 0);
       const std::string label = waiting == 1 ? std::string(t_.convert_start_one) : Format(t_.convert_start, waiting);
       if (Button("##convert_start", ImVec2(x, y), main_spec, label, can)) StartConversion();
       if (can) {
@@ -527,6 +541,10 @@ void App::ConvertPage(const ImRect& rect) {
       }
       notice = Format(t_.convert_summary, made, int(progress.songs.size()));
       notice_color = failed ? col::kGlyphY : col::kSuccess;
+      if (!progress.full_drive.empty()) {
+        notice += " " + Format(t_.convert_drive_full, progress.full_drive);
+        notice_color = col::kError;
+      }
     }
     if (!notice.empty()) {
       y += DrawParagraph(kSmall, ImVec2(x, y), width, 1.45f, notice_color, notice) + Px(12.0f);
@@ -891,6 +909,7 @@ void App::ConvertBoard(const ImRect& window) {
   const Conversion::Progress progress = conversion_.Get();
   const bool running = progress.state == Conversion::State::kRunning;
   const bool ended = progress.state == Conversion::State::kDone || progress.state == Conversion::State::kCancelled;
+  const int left_songs = ended ? int(SongsLeft(progress).size()) : 0;
   const bool scanning = convert_scan_.valid();
   const std::filesystem::path onyx = OnyxProgram(exe_dir_);
   const bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) || confirm_.open || info_.open ||
@@ -1050,8 +1069,8 @@ void App::ConvertBoard(const ImRect& window) {
       if (PillButton("##convert_stop", ImVec2(x, cy - Px(26.0f)), stop, t_.convert_stop).pressed) conversion_.Cancel();
       nav.push_back({ImGui::GetItemID(), ImGui::GetItemID()});
       x += PillWidth(stop, t_.convert_stop) + Px(20.0f);
-    } else if (!convert_list_.empty() && !ended) {
-      const int waiting = int(convert_list_.size());
+    } else if (left_songs > 0 || (!convert_list_.empty() && !ended)) {
+      const int waiting = left_songs ? left_songs : int(convert_list_.size());
       const std::string label = waiting == 1 ? std::string(t_.convert_start_one) : Format(t_.convert_start, waiting);
       const bool can = !onyx.empty() && !scanning;
       PillSpec go = MainPill(PadButton::kA, 52.0f, 18.0f);
@@ -1060,7 +1079,8 @@ void App::ConvertBoard(const ImRect& window) {
       if (PillButton("##convert_start", ImVec2(x, cy - Px(26.0f)), go, label, can).pressed) StartConversion();
       if (can) nav.push_back({ImGui::GetItemID(), ImGui::GetItemID()});
       x += PillWidth(go, label) + Px(20.0f);
-    } else if (ended) {
+    }
+    if (ended) {
       PillSpec clear = SoftPill(PadButton::kA);
       clear.has_key = false;
       clear.icon = Icon::kReset;
@@ -1088,6 +1108,10 @@ void App::ConvertBoard(const ImRect& window) {
       }
       notice = Format(t_.convert_summary, made, int(progress.songs.size()));
       notice_color = failed ? ink::kYellow : ink::kGreen;
+      if (!progress.full_drive.empty()) {
+        notice += " " + Format(t_.convert_drive_full, progress.full_drive);
+        notice_color = ink::kRed;
+      }
     }
     if (!notice.empty()) LabelMid(kBoardSub, x, cy, notice_color, Ellipsize(kBoardSub, notice, right - x));
   }

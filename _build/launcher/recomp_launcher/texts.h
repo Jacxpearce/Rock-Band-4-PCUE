@@ -966,6 +966,7 @@ struct Texts {
   const char* convert_failed;  // %s: Onyx's message
   const char* convert_skipped;
   const char* convert_summary;  // %d made, %d songs
+  const char* convert_drive_full;  // %s: the drive ("E:"); after convert_summary or clone_hero_stopped
   const char* convert_remove;
   // Launcher next: the Controls tab's sections, and its Glyphs section (the buttons' pictures).
   const char* group_controllers;
