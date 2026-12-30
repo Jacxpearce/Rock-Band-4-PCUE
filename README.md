@@ -128,6 +128,8 @@ They are in the main menu too: Settings > **RB4PC Settings**.
 - **Lyrics Color:** the color of the karaoke lyrics as they are sung.
 - **Skip Song Outro** (Gameplay > More Options): back to the Music Library at once after a song, without the closing shot.
   Off by default. Online the shot always plays.
+- **Drum Overdrive Keeps Notes** (Gameplay > More Options): with Static fills, the song's own note at the end of a fill
+  stays and activates Overdrive, in any lane, instead of a green crash. Off by default, and always off online.
 
 Songs played below 100% speed, with autoplay, in Drunk Mode, on bass with Two Guitars, or on KEYS don't save a score.
 
