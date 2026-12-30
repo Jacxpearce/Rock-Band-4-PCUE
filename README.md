@@ -98,6 +98,9 @@ Up to **four players**, each with their own controller and instrument. Set them 
   Their original drum chart is kept with the converted song, so it still works in a copied add-on.
 - **Five-lane drums** (Guitar Hero charts for Clone Hero) are converted to Pro Drums: yellow and orange are cymbals, blue
   and green are toms.
+- **Modern Fills:** a fourth choice of drum fills, in the game's own Instrument Options. As Static Fills, but the song's own
+  note at the end of a fill stays, in any lane, and activates Overdrive, instead of a green crash. The strip that leads to
+  it is in that lane's color. Online it plays as Static Fills.
 
 **Sound**
 
@@ -128,9 +131,6 @@ They are in the main menu too: Settings > **RB4PC Settings**.
 - **Lyrics Color:** the color of the karaoke lyrics as they are sung.
 - **Skip Song Outro** (Gameplay > More Options): back to the Music Library at once after a song, without the closing shot.
   Off by default. Online the shot always plays.
-- **Drum Overdrive Keeps Notes** (Gameplay > More Options): with Static fills, the song's own note at the end of a fill
-  stays and activates Overdrive, in any lane, instead of a green crash. The strip that leads to it is in that
-  lane's color. Off by default, and always off online.
 
 Songs played below 100% speed, with autoplay, in Drunk Mode, on bass with Two Guitars, or on KEYS don't save a score.
 
