@@ -6,14 +6,19 @@ Subject: [PATCH] rb4native: Drum Overdrive Keeps Notes: with Static fills the
 
 ---
  CMakeLists.txt                         |   2 +
- src/rb4native/host/drum_activation.cpp | 218 +++++++++++++++++++++++++++++++++
+ src/rb4/native_materials.h             |   2 +
+ src/rb4/native_materials_source.cpp    |  26 ++++
+ src/rb4/renderer/gpu.cpp               |  11 ++
+ src/rb4/renderer/look.cpp              |  39 +++++-
+ src/rb4/renderer/look.h                |  11 ++
+ src/rb4native/host/drum_activation.cpp | 227 +++++++++++++++++++++++++++++++++
  src/rb4native/host/drum_activation.h   |  18 +++
  src/rb4native/host/play_options.cpp    |   2 +-
  src/rb4native/host/play_options.h      |   1 +
- src/rb4native/host/runtime.cpp         |  14 ++-
+ src/rb4native/host/runtime.cpp         |  14 +-
  src/rb4native/host/settings_page.cpp   |   1 +
  src/rb4native/host/start_menu.cpp      |   2 +-
- 8 files changed, 251 insertions(+), 7 deletions(-)
+ 13 files changed, 345 insertions(+), 11 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index f7d8554d..7f57baa5 100644
@@ -28,19 +33,199 @@ index f7d8554d..7f57baa5 100644
      src/rb4native/host/vocal_overdrive.cpp
      src/rb4native/host/vocal_overdrive.h
  )
+diff --git a/src/rb4/native_materials.h b/src/rb4/native_materials.h
+index d7c8ad35..cb78afe8 100644
+--- a/src/rb4/native_materials.h
++++ b/src/rb4/native_materials.h
+@@ -19,6 +19,8 @@ namespace Rb4::NativeMaterials {
+ 
+ // The tail of a sustained guitar note.
+ constexpr std::string_view kTailMaterial = "ps4/track/guitar/whammy_tail.sgraph_ps4ps4";
++// What leads to the note at a drum fill's end.
++constexpr std::string_view kFillLeadMaterial = "ps4/track/shared/drum_fill_beard_unlit.sgraph_ps4ps4";
+ 
+ // The game's folder: RB4.exe's, with assets\ and native_shaders\.
+ void UseGameArchives(const std::filesystem::path& game_folder);
+diff --git a/src/rb4/native_materials_source.cpp b/src/rb4/native_materials_source.cpp
+index 1cb6788d..ec46e180 100644
+--- a/src/rb4/native_materials_source.cpp
++++ b/src/rb4/native_materials_source.cpp
+@@ -1277,6 +1277,29 @@ std::string WithTailColor(std::string source) {
+     return source;
+ }
+ 
++// What leads to a drum fill's end is green. With a color in the instance's last float (look.h's FillLeadColor, as a
++// tail's) it is of that one.
++std::string WithFillLeadColor(std::string source) {
++    constexpr std::string_view line = "float3 _ColorRGB = float3(0.0000, 1.0000, 0.0000);";
++    constexpr std::string_view added =
++        "\n   float rb4Lead = floor(-vsOutput.instanceExtra1.w) - 1.0;\n"
++        "   if (rb4Lead >= 0.0)\n"
++        "   {\n"
++        "      float3 rb4Root = float3(floor(rb4Lead / 4096.0), fmod(floor(rb4Lead / 64.0), 64.0), "
++        "fmod(rb4Lead, 64.0)) / 63.0;\n"
++        "      _ColorRGB = rb4Root * rb4Root;\n"
++        "   }";
++    size_t count = 0;
++    for (size_t at = source.find(line); at != std::string::npos; at = source.find(line, at), ++count) {
++        at += line.size();
++        source.insert(at, added);
++    }
++    if (count == 0) {
++        LOG_WARNING(Render_Vulkan, "native materials: the color of a drum fill's lead was not found in its material");
++    }
++    return source;
++}
++
+ } // namespace
+ 
+ std::optional<std::vector<u32>> CompileProgram(const SourceProgram& program,
+@@ -1308,6 +1331,9 @@ std::optional<std::vector<u32>> CompileProgram(const SourceProgram& program,
+     if (program.stage == Stage::Pixel && program.material == kTailMaterial) {
+         source = WithTailColor(std::move(source));
+     }
++    if (program.stage == Stage::Pixel && program.material == kFillLeadMaterial) {
++        source = WithFillLeadColor(std::move(source));
++    }
+     const u64 key = Fnv(source, Fnv(program.material + preamble, HeadersKey(headers)));
+     if (!cache.empty()) {
+         if (auto kept = LoadCached(cache, key); !kept.empty()) {
+diff --git a/src/rb4/renderer/gpu.cpp b/src/rb4/renderer/gpu.cpp
+index c6989f2c..6b7208b8 100644
+--- a/src/rb4/renderer/gpu.cpp
++++ b/src/rb4/renderer/gpu.cpp
+@@ -459,6 +459,7 @@ struct Program {
+     bool clip_distances = false;
+     bool highway = false; // the track skins' material (Highway, below)
+     bool tail = false;    // a sustained note's
++    bool fill_lead = false; // what leads to a drum fill's end
+     bool cut_out = false; // leaves pixels out by its texture
+     vk::Pipeline compute;
+     vk::PipelineLayout compute_layout;
+@@ -558,6 +559,7 @@ Program* ProgramOf(u64 hash, StageIndex stage, bool clip_distances) {
+                  const std::string material = stage == kPixel ? NativeMaterials::MaterialOf(hash) : "";
+                  program->highway = material == "ps4/track/shared/track_skin_swap.sgraph_ps4ps4";
+                  program->tail = material == NativeMaterials::kTailMaterial;
++                 program->fill_lead = material == NativeMaterials::kFillLeadMaterial;
+                  program->cut_out =
+                      stage == kPixel && CountDiscards(source->spirv) > (clip_distances ? 1u : 0u);
+                  program->reflection = std::move(source->reflection);
+@@ -2800,6 +2802,15 @@ void DrawMesh(const Draw& draw) {
+     const Transient instances = Allocate(instance_bytes);
+     if (draw.instances) {
+         std::memcpy(instances.data, draw.instances, instance_bytes);
++        if (pixel && pixel->fill_lead) {
++            for (size_t at = 0; at < instance_bytes; at += kInstanceStride) {
++                float place; // across the highway, in the transform
++                std::memcpy(&place, static_cast<const u8*>(draw.instances) + at + 12, sizeof(place));
++                if (const float color = FillLeadColor(place); color != 0.0f) {
++                    std::memcpy(static_cast<u8*>(instances.data) + at + 116, &color, sizeof(color));
++                }
++            }
++        }
+         if (ColorsNow().any) {
+             // Gems, tails and lanes have their color in the instance's "extra_data" (two of four floats).
+             const auto* from = static_cast<const u8*>(draw.instances);
+diff --git a/src/rb4/renderer/look.cpp b/src/rb4/renderer/look.cpp
+index b4d136d5..5a5d7490 100644
+--- a/src/rb4/renderer/look.cpp
++++ b/src/rb4/renderer/look.cpp
+@@ -142,6 +142,17 @@ bool Recolor(float* rgb) {
+     return false;
+ }
+ 
++namespace {
++// A linear color as the tail's program takes it.
++float Packed(float r, float g, float b) {
++    u32 packed = 0;
++    for (const float c : {r, g, b}) {
++        packed = packed << 6 | u32(std::sqrt(c) * 63.0f + 0.5f);
++    }
++    return -(float(packed) + 1.5f);
++}
++} // namespace
++
+ float TailColor(float game_color) {
+     static constexpr size_t kLanes[] = {4, 0, 1, 2, 3};
+     const long number = std::lround(game_color);
+@@ -152,11 +163,31 @@ float TailColor(float game_color) {
+     if (color == kGameColor) {
+         return 0.0f;
+     }
+-    u32 packed = 0;
+-    for (const u32 shift : {16, 8, 0}) {
+-        packed = packed << 6 | u32(std::sqrt(Linear(color >> shift)) * 63.0f + 0.5f);
++    return Packed(Linear(color >> 16), Linear(color >> 8), Linear(color));
++}
++
++FillLeads& GetFillLeads() {
++    static FillLeads leads;
++    return leads;
++}
++
++float FillLeadColor(float place) {
++    // The game's red, yellow and blue, as bright as its green is here.
++    static constexpr float kGame[][3] = {{1.0f, 0.02f, 0.04f}, {1.0f, 0.81f, 0.04f}, {0.02f, 0.59f, 1.0f}};
++    static constexpr size_t kLanes[] = {1, 2, 3, 0};
++    constexpr float kNear = 0.1f;
++    const auto& places = GetFillLeads().places;
++    for (size_t i = 0; i < places.size(); ++i) {
++        if (!(std::abs(places[i] - place) < kNear)) {
++            continue;
++        }
++        const u32 color = ColorsNow().lanes[kLanes[i]];
++        if (color != kGameColor) {
++            return Packed(Linear(color >> 16), Linear(color >> 8), Linear(color));
++        }
++        return i < std::size(kGame) ? Packed(kGame[i][0], kGame[i][1], kGame[i][2]) : 0.0f;
+     }
+-    return -(float(packed) + 1.5f);
++    return 0.0f;
+ }
+ 
+ std::shared_ptr<const Bitmap> LoadPicture(const std::filesystem::path& file) {
+diff --git a/src/rb4/renderer/look.h b/src/rb4/renderer/look.h
+index d7dbbed7..5bc645bf 100644
+--- a/src/rb4/renderer/look.h
++++ b/src/rb4/renderer/look.h
+@@ -6,6 +6,7 @@
+ #include <array>
+ #include <atomic>
+ #include <filesystem>
++#include <limits>
+ #include <memory>
+ #include <span>
+ #include <vector>
+@@ -58,6 +59,16 @@ bool Recolor(float* rgb);
+ // 6 bits each, below 0. 0: the game's.
+ float TailColor(float game_color);
+ 
++// Where on the highway what leads to a drum fill's end is in its lane's color, not the game's green: the places across
++// it of the red, yellow, blue and green lanes (rb4native/host/drum_activation.cpp sets them; none: NaN).
++constexpr float kNoPlace = std::numeric_limits<float>::quiet_NaN();
++struct FillLeads {
++    std::array<std::atomic<float>, 4> places{kNoPlace, kNoPlace, kNoPlace, kNoPlace};
++};
++FillLeads& GetFillLeads();
++// The color for the one at `place`, as TailColor's. 0: the game's.
++float FillLeadColor(float place);
++
+ // A picture of the player's.
+ struct Bitmap {
+     u32 width = 1, height = 1;
 diff --git a/src/rb4native/host/drum_activation.cpp b/src/rb4native/host/drum_activation.cpp
 new file mode 100644
-index 00000000..76243015
+index 00000000..1e3e30c6
 --- /dev/null
 +++ b/src/rb4native/host/drum_activation.cpp
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,227 @@
 +// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +// Drum Overdrive Keeps Notes. With Static fills the song's notes stay as they are up to the fill's end. There the game
 +// hides them and shows a green crash in their place, and only the green pad activates Overdrive. With this option the
 +// notes at the end stay too, and a hit of any of them but the kick activates it. The crash is not shown, and what leads
-+// to it on the track is put in the note's lane. Where the song has no note for the hands, all is as the game has it.
++// to it on the track is put in the note's lane, in its color. Where the song has no note for the hands, all is as the game has it.
 +// Freestyle and Dynamic fills are not changed, and nothing is online.
 +
 +#include <bit>
@@ -50,6 +235,7 @@ index 00000000..76243015
 +#include "rb4native/host/drum_activation.h"
 +#include "rb4native/host/play_options.h"
 +#include "rb4native/host/redirect.h"
++#include "rb4/renderer/look.h"
 +
 +namespace rb4 {
 +namespace {
@@ -140,21 +326,29 @@ index 00000000..76243015
 +// f81620 makes a fill on the track. Its crash, and what leads to it, are put at the now bar's slot 4 (f9d6d0).
 +constexpr GameCall kMakeFill{0xF83934, 0xF81620, nullptr};
 +constexpr GameCall kCrashSlot{0xF81805, 0xF9D6D0, nullptr};
++thread_local bool t_kept = false;
 +constexpr size_t kNoCrash = 0x31;  // a byte of the fill's that the game does not use
 +thread_local s32 t_slot = kGreen;
++
++SYSV void* CrashSlot(u8* now_bar, s64) {
++    const auto place_of = Game<SYSV void*(u8*, s64)>(kCrashSlot.to);
++    // What leads to a note that stays is in its lane's color; the renderer knows it by its place.
++    auto& places = Rb4::Renderer::GetFillLeads().places;
++    for (s32 slot = 1; slot <= kGreen; ++slot) {
++        const bool ours = t_kept || slot != kGreen;
++        places[slot - 1] = ours ? At<float>(place_of(now_bar, slot), 0x24) : Rb4::Renderer::kNoPlace;
++    }
++    return place_of(now_bar, t_slot);
++}
 +
 +SYSV void MakeFill(u8* view, void** from) {
 +    const Fill* fill = static_cast<const Fill*>(from[0]);
 +    const u32 kept = fill->big_rock_ending ? 0 : KeptNotesOfPlayer(At<u8*>(from[1], 0x18), fill->end);
-+    view[kNoCrash] = kept != 0;
++    view[kNoCrash] = t_kept = kept != 0;
 +    t_slot = kept ? std::bit_width(kept) - 1 : kGreen;
 +    Game<SYSV void(u8*, void**)>(kMakeFill.to)(view, from);
 +    t_slot = kGreen;
 +    if (kept) Log("Drum Overdrive Keeps Notes: the fill %d-%d ends on the song's notes (%#x)", fill->start, fill->end, kept);
-+}
-+
-+SYSV void* CrashSlot(u8* now_bar, s64) {
-+    return Game<SYSV void*(u8*, s64)>(kCrashSlot.to)(now_bar, t_slot);
 +}
 +
 +// f82280 and f822b0, show_normal_crash and show_pro_crash, whole: not while the lanes of a Freestyle fill have too few
@@ -302,7 +496,7 @@ index 7b770e9f..818d58f4 100644
  };
  
 diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
-index 8cc871c9..80ea2027 100644
+index 8cc871c9..ab4a4042 100644
 --- a/src/rb4native/host/runtime.cpp
 +++ b/src/rb4native/host/runtime.cpp
 @@ -4,6 +4,7 @@
@@ -353,7 +547,7 @@ index 8cc871c9..80ea2027 100644
                  hits, ready, self[0xE5]);
          }
 -        if (end && !in_fill) {
-+        if (end && !in_fill && GemActivates(self, node, std::countr_zero(lanes), fill[1])) {
++        if (end && !in_fill && GemActivates(self, node, std::bit_width(lanes & 0x1E) - 1, fill[1])) {
              if (hits < ready) hits = ready;
              (*reinterpret_cast<const Swing*>(vtable + 0x100))(self, tick, 4, node, 1);
              (*reinterpret_cast<const Deploy*>(vtable + 0xF0))(self, fill[1]);
@@ -390,5 +584,3 @@ index bf621e16..cb3d6390 100644
      static_assert(std::size(kNames) == size_t(PlayOption::Count));
      const s32 number = command->size > 1 && command->nodes[1].type == kInt ? command->nodes[1].integer : -1;
      *result = Int(0);
--- 
-2.43.0
