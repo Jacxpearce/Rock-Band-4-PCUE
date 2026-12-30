@@ -158,6 +158,8 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   2,500 packages is gone.
 - **Your Clone Hero library:** choose your folder once, and its songs (folders or `.sng`) are added to the game. New and
   changed songs are added when the launcher starts, and deleted ones are removed. A big library takes a while the first time.
+- **Your Rock Band 3 folder:** choose a folder of `rb3con` files under Clone Hero Songs, and it is kept the same way: new
+  and changed packages are converted when the launcher starts, and the songs of deleted ones are removed.
 - **Convert customs:** Clone Hero songs, and Rock Band 3 and Rock Band 2 packages (`rb3con`, `rb2con`), become Rock Band 4
   songs, with character moods, camera cuts and lip-sync.
   Older Xbox 360 DLC that would not convert is rebuilt with Onyx first.

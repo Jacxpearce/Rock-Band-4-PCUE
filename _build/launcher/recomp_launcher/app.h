@@ -866,7 +866,7 @@ class App {
   };
   void ConvertPage(const ImRect& rect);
   // A PlayStation 4 game's DLC tab, its sections after Add-ons (DlcSections): Clone Hero (Page::kDlcImport: the
-  // library's folder and each top folder's source) and Convert (Page::kDlcCustom: the songs to convert).
+  // library's folder, the Rock Band 3 packages' folder and each top folder's source) and Convert (Page::kDlcCustom: the songs to convert).
   void CloneHeroBoard(const ImRect& window);
   void ConvertBoard(const ImRect& window);
   std::vector<std::string> clone_hero_folders_;              // the library's top folders, read when its folder changes
@@ -879,6 +879,9 @@ class App {
   void StartCloneHeroScan();
   void ChangeCloneHeroFolder(const std::filesystem::path& folder, bool remove_others);
   void BrowseCloneHero();
+  // The same of the folder of Rock Band 3 packages, read with the library.
+  void ChangeRb3conFolder(const std::filesystem::path& folder, bool remove_others);
+  void BrowseRb3con();
   void BrowseConvertFolder();
   void BrowseConvertFiles();
   void AddConvertPaths(std::vector<std::string> paths);  // UTF-8
@@ -896,6 +899,9 @@ class App {
   ExpertPlusCharts expert_plus_charts_;
   std::shared_ptr<DialogResult> clone_hero_dialog_ = std::make_shared<DialogResult>();
   std::filesystem::path clone_hero_folder_;
+  std::shared_ptr<DialogResult> rb3con_dialog_ = std::make_shared<DialogResult>();
+  std::filesystem::path rb3con_folder_;
+  bool rb3con_remove_others_ = false;  // as clone_hero_remove_others_
   std::string clone_hero_note_;  // what the library's last reading or making did
   bool clone_hero_started_ = false;
   int clone_hero_known_ = 0;  // songs made before the running making

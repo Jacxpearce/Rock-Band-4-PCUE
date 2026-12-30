@@ -1042,6 +1042,19 @@ struct Texts {
       "stay each time the launcher starts.\n\nYour own Clone Hero files are not moved or deleted.";
   const char* clone_hero_keep = "Keep and change";
   const char* clone_hero_remove = "Remove and change";
+  // The folder of Rock Band 3 packages kept in step with the game, on the same section.
+  const char* rb3con_title = "Rock Band 3 Songs";
+  const char* rb3con_folder = "Your Rock Band 3 (rb3con) folder";
+  const char* rb3con_none =
+      "Choose a folder of Rock Band 3 packages (rb3con): each is converted once. New and changed packages are converted "
+      "each time the launcher starts, and the songs of deleted ones are removed from the game. Your own files are not "
+      "changed.";
+  const char* rb3con_missing =
+      "Your Rock Band 3 folder is not there (a drive unplugged?): its songs were not changed.";
+  const char* rb3con_keep_title = "Keep your other Rock Band 3 songs?";
+  const char* rb3con_keep_text =
+      "Packages in the game that are not from the folder you chose: %d. Keep them, or remove them from the game? Kept "
+      "songs stay each time the launcher starts.\n\nYour own files are not moved or deleted.";
   const char* convert_songs = "Songs to convert";
   const char* convert_songs_one = "1 song";
   const char* convert_songs_count = "%d songs";
