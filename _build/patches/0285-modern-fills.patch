@@ -11,10 +11,10 @@ Subject: [PATCH] rb4native: Modern Fills, a fourth choice of the drum fills: the
  src/rb4/renderer/gpu.cpp               |  11 ++
  src/rb4/renderer/look.cpp              |  39 +++-
  src/rb4/renderer/look.h                |  11 ++
- src/rb4native/host/drum_activation.cpp | 318 +++++++++++++++++++++++++++++++++
+ src/rb4native/host/drum_activation.cpp | 359 +++++++++++++++++++++++++++++++++
  src/rb4native/host/drum_activation.h   |  18 ++
  src/rb4native/host/runtime.cpp         |  14 +-
- 9 files changed, 432 insertions(+), 9 deletions(-)
+ 9 files changed, 473 insertions(+), 9 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index f7d8554d..7f57baa5 100644
@@ -211,10 +211,10 @@ index d7dbbed7..5bc645bf 100644
      u32 width = 1, height = 1;
 diff --git a/src/rb4native/host/drum_activation.cpp b/src/rb4native/host/drum_activation.cpp
 new file mode 100644
-index 00000000..f7128cca
+index 00000000..83132529
 --- /dev/null
 +++ b/src/rb4native/host/drum_activation.cpp
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,359 @@
 +// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -223,13 +223,15 @@ index 00000000..f7128cca
 +// activates Overdrive. With Modern fills the notes at the end stay too, and a hit of any of them but the kick activates it.
 +// The crash is not shown, and what leads to it on the track is put in the note's lane, in its color. Where the song has no
 +// note for the hands, all is as with Static fills. For the game, and in its save, Modern is Static: that it is Modern is in
-+// a file of ours. Online it is Static.
++// a file of ours beside the save, so each profile has its own. Online it is Static.
 +
 +#include <algorithm>
 +#include <bit>
 +#include <cstdlib>
 +#include <cstring>
 +#include <fstream>
++#include <map>
++#include <mutex>
 +#include <string>
 +
 +#include "rb4native/host/drum_activation.h"
@@ -243,6 +245,7 @@ index 00000000..f7128cca
 +constexpr u64 kSongGame = 0x1AEFCE0;                // its notes, by track (a6d7e0)
 +constexpr u64 kOnlineSession = 0x1B156A0 + 0x8990;  // as play_options.cpp has it
 +constexpr u64 kTrackNotes = 0xA6D7E0;
++constexpr u64 kSongPlayers = 0x1AEF778, kPlayerOfTrack = 0xA485E0;
 +constexpr s32 kStaticFills = 1;  // 0 Freestyle ("Classic" in the menu), 2 Dynamic
 +constexpr s32 kGreen = 4;        // slots: the kick, red, yellow, blue, green
 +constexpr u32 kHands = 0x1E;
@@ -279,45 +282,72 @@ index 00000000..f7128cca
 +}
 +
 +// ---- The choice ----
-+// Beside player 1's save, as the Start menu's switches.
-+std::filesystem::path File() {
-+    return HomeFolder() / "1000" / "drum_fills.txt";
++// Of a player of the band's (a40c50): with a profile, in a file beside its save; a guest's is kept until the game closes.
++struct Chooser {
++    s32 user;
++    bool guest;
++};
++
++Chooser ChooserOf(u8* player) {
++    // As 9a9ae0: the user of their profile or, without one, of their controller.
++    const u8* profile = At<SYSV u8* (*)(u8*, s32)>(At<u8*>(player, 0), 0xA8)(player, 0);
++    return profile ? Chooser{At<s32>(profile, 0xC0), false} : Chooser{At<s32>(player, 0x18), true};
 +}
 +
-+bool& Modern() {
-+    static bool modern = [] {
++std::filesystem::path File(s32 user) {
++    return PlayerHomeFolder(user) / "drum_fills.txt";
++}
++
++std::mutex s_choices_mutex;
++
++bool& Choice(const Chooser& who) {  // with the mutex held
++    static std::map<std::pair<s32, bool>, bool> choices;
++    const auto [at, is_new] = choices.try_emplace({who.user, who.guest}, false);
++    if (is_new && !who.guest) {
 +        std::string word;
-+        return std::ifstream(File()) >> word && word == "modern";
-+    }();
-+    return modern;
++        at->second = std::ifstream(File(who.user)) >> word && word == "modern";
++    }
++    return at->second;
 +}
 +
-+void SetModern(bool on) {
-+    if (Modern() == on) return;
-+    Modern() = on;
-+    std::ofstream(File()) << (on ? "modern" : "static") << '\n';
-+    Log("Modern Fills: %s", on ? "on" : "off");
++bool Modern(const Chooser& who) {
++    std::scoped_lock lock{s_choices_mutex};
++    return Choice(who);
++}
++
++void SetModern(const Chooser& who, bool on) {
++    std::scoped_lock lock{s_choices_mutex};
++    bool& choice = Choice(who);
++    if (choice == on) return;
++    choice = on;
++    if (!who.guest) {
++        std::error_code error;
++        std::filesystem::create_directories(PlayerHomeFolder(who.user), error);
++        std::ofstream(File(who.user)) << (on ? "modern" : "static") << '\n';
++    }
++    Log("Modern Fills: %s for user %d%s", on ? "on" : "off", who.user, who.guest ? " (a guest)" : "");
 +}
 +
 +// c15440 and c156a0, cycle_drum_fills_forward and cycle_drum_fills_backward: Classic, Static, Dynamic. Modern is between
 +// the last two.
 +constexpr GameCall kForward{0xC2328C, 0xC15440, nullptr};
 +constexpr GameCall kBackward{0xC2329D, 0xC156A0, nullptr};
-+constexpr u64 kProfiles = 0x1AEF5D8, kProfileOf = 0xA40C50;
++constexpr u64 kBand = 0x1AEF5D8, kPlayerOf = 0xA40C50;
 +
 +void Cycle(u8* slot, const GameCall& game, s32 step) {
 +    // The slot's player's options, as both have them.
-+    const s64 user = At<s64>(slot, 0xA8);
-+    u8* profile = Game<SYSV u8*(void*, s64)>(kProfileOf)(*Game<void*>(kProfiles), user == -1 ? 0 : user);
-+    u8* options = At<SYSV u8* (*)(u8*)>(At<u8*>(profile, 0), 0x98)(profile);
++    const s64 index = At<s64>(slot, 0xA8);
++    u8* player = Game<SYSV u8*(void*, s64)>(kPlayerOf)(*Game<void*>(kBand), index == -1 ? 0 : index);
++    const Chooser who = ChooserOf(player);
++    u8* options = At<SYSV u8* (*)(u8*)>(At<u8*>(player, 0), 0x98)(player);
 +    const s32 mode = At<SYSV s32 (*)(u8*)>(At<u8*>(options, 0), 0x30)(options);
 +    const auto set_mode = At<SYSV void (*)(u8*, s32)>(At<u8*>(options, 0), 0x38);
-+    if (mode == kStaticFills && Modern() != (step > 0)) {
++    if (mode == kStaticFills && Modern(who) != (step > 0)) {
 +        // From Static to Modern or back: the game goes to Static, from the one before it on its way.
-+        SetModern(step > 0);
++        SetModern(who, step > 0);
 +        set_mode(options, kStaticFills - step);
 +    } else {
-+        SetModern(step < 0 && mode + step == kStaticFills);
++        SetModern(who, step < 0 && mode + step == kStaticFills);
 +    }
 +    Game<SYSV void(u8*)>(game.to)(slot);
 +}
@@ -350,9 +380,23 @@ index 00000000..f7128cca
 +    text = modern ? kModern : game_text;
 +}
 +
++// eed910 fills in the instrument options for a player, before any of their rows is written.
++constexpr GameCall kFillIn{0xEED910, 0xEED920, nullptr, 0xE9};
++
++std::map<void*, Chooser>& Rows() {
++    static std::map<void*, Chooser> rows;  // by the view: one for each place in the band
++    return rows;
++}
++
++SYSV void FillIn(void* view, u8* player) {
++    Rows().insert_or_assign(view, ChooserOf(player));
++    Game<SYSV void(void*, u8*)>(kFillIn.to)(view, player);
++}
++
 +SYSV void WriteRow(void* row, s32 mode) {
 +    const auto write = Game<SYSV void(void*, s32)>(kWriteRow);
-+    NameStaticFills(mode == kStaticFills && Modern() && !Online());
++    const auto who = Rows().find(row);
++    NameStaticFills(mode == kStaticFills && who != Rows().end() && Modern(who->second) && !Online());
 +    if (mode == kStaticFills) write(row, 0);  // else, from Static to Modern, it is the same token and not written again
 +    write(row, mode);
 +}
@@ -362,11 +406,13 @@ index 00000000..f7128cca
 +}
 +
 +// The song's notes for the hands at a fill's end, a bit for each slot. None: the game's green crash.
-+u32 KeptNotes(s32 track, s32 fill_mode, s32 fill_end) {
-+    if (fill_mode != kStaticFills || !Modern() || Online()) return 0;
++u32 KeptNotes(u8* player, s32 fill_end) {
++    if (!player || At<s32>(player, 0x510) != 0 || Online()) return 0;  // not the drums
++    if (At<SYSV s32 (*)(u8*)>(At<u8*>(player, 0), 0x240)(player) != kStaticFills) return 0;
++    u8* of_the_band = At<u8*>(player, 0x508);
 +    u8* game = *Game<u8*>(kSongGame);
-+    if (!game) return 0;
-+    const Gem* const* notes = Game<SYSV const Gem* const*(u8*, s32)>(kTrackNotes)(game, track);
++    if (!game || !of_the_band || !Modern(ChooserOf(of_the_band))) return 0;
++    const Gem* const* notes = Game<SYSV const Gem* const*(u8*, s32)>(kTrackNotes)(game, At<s32>(player, 0x518));
 +    u32 lanes = 0;
 +    for (const Gem* gem = notes[0]; gem != notes[1]; ++gem) {
 +        if (IsActivation(*gem, fill_end)) lanes |= gem->lanes & kHands;
@@ -374,16 +420,10 @@ index 00000000..f7128cca
 +    return lanes;
 +}
 +
-+u32 KeptNotesOfPlayer(u8* player, s32 fill_end) {
-+    if (!player || At<s32>(player, 0x510) != 0) return 0;  // not the drums
-+    const s32 mode = At<SYSV s32 (*)(u8*)>(At<u8*>(player, 0), 0x240)(player);
-+    return KeptNotes(At<s32>(player, 0x518), mode, fill_end);
-+}
-+
 +u32 KeptNotesOfBeatmatcher(const u8* self, s32 fill_end) {
-+    u8* sink = At<u8*>(self, 0x30);
-+    const s32 mode = At<SYSV s32 (*)(u8*)>(At<u8*>(sink, 0), 0x58)(sink);
-+    return KeptNotes(At<s32>(self, 0xC8), mode, fill_end);
++    void* players = *Game<void*>(kSongPlayers);
++    if (!players) return 0;
++    return KeptNotes(Game<SYSV u8*(void*, s32)>(kPlayerOfTrack)(players, At<s32>(self, 0xC8)), fill_end);
 +}
 +
 +// ---- The hits ----
@@ -402,7 +442,7 @@ index 00000000..f7128cca
 +
 +SYSV bool InFill(u8* gems, s32 tick, u8* at_end) {
 +    const bool in_fill = Game<SYSV bool(u8*, s32, u8*)>(kInFill.to)(gems, tick, at_end);
-+    if (*at_end && KeptNotesOfPlayer(At<u8*>(gems, 0x200), tick)) *at_end = 0;
++    if (*at_end && KeptNotes(At<u8*>(gems, 0x200), tick)) *at_end = 0;
 +    return in_fill;
 +}
 +
@@ -426,7 +466,7 @@ index 00000000..f7128cca
 +
 +SYSV void MakeFill(u8* view, void** from) {
 +    const Fill* fill = static_cast<const Fill*>(from[0]);
-+    const u32 kept = fill->big_rock_ending ? 0 : KeptNotesOfPlayer(At<u8*>(from[1], 0x18), fill->end);
++    const u32 kept = fill->big_rock_ending ? 0 : KeptNotes(At<u8*>(from[1], 0x18), fill->end);
 +    view[kNoCrash] = t_kept = kept != 0;
 +    t_slot = kept ? std::bit_width(kept) - 1 : kGreen;
 +    Game<SYSV void(u8*, void**)>(kMakeFill.to)(view, from);
@@ -486,14 +526,15 @@ index 00000000..f7128cca
 +        Log("Modern Fills: no memory near the game's code; left out");
 +        return;
 +    }
-+    GameCall calls[] = {kInFill, kMakeFill, kCrashSlot, kForward, kBackward,
++    GameCall calls[] = {kInFill, kMakeFill, kCrashSlot, kForward, kBackward, kFillIn,
 +                        {0xBFFF7D, kWriteRow, nullptr, 0xE9}, {0xC024A9, kWriteRow, nullptr}, {0xEEE2AB, kWriteRow, nullptr}};
 +    calls[0].host = reinterpret_cast<void*>(&InFill);
 +    calls[1].host = reinterpret_cast<void*>(&MakeFill);
 +    calls[2].host = reinterpret_cast<void*>(&CrashSlot);
 +    calls[3].host = reinterpret_cast<void*>(&CycleForward);
 +    calls[4].host = reinterpret_cast<void*>(&CycleBackward);
-+    for (size_t i = 5; i < std::size(calls); ++i) calls[i].host = reinterpret_cast<void*>(&WriteRow);
++    calls[5].host = reinterpret_cast<void*>(&FillIn);
++    for (size_t i = 6; i < std::size(calls); ++i) calls[i].host = reinterpret_cast<void*>(&WriteRow);
 +    if (!RedirectCalls("Modern Fills", calls)) return;
 +
 +    u8 on_hit[] = {0x44, 0x8B, 0x7D, 0xB8,                    // 00 mov r15d, [rbp-48]: the slot

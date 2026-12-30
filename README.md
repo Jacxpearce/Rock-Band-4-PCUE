@@ -100,7 +100,7 @@ Up to **four players**, each with their own controller and instrument. Set them 
   and green are toms.
 - **Modern Fills:** a fourth choice of drum fills, in the game's own Instrument Options. As Static Fills, but the song's own
   note at the end of a fill stays, in any lane, and activates Overdrive, instead of a green crash. The strip that leads to
-  it is in that lane's color. Online it plays as Static Fills.
+  it is in that lane's color. Each profile has its own choice. Online it plays as Static Fills.
 
 **Sound**
 
