@@ -532,6 +532,7 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
   std::unordered_map<uint32_t, uint32_t> window_events;
   launcher::Page logged_page = launcher::Page::kCount;
   bool hidden = false;  // the game's window is on screen
+  bool restore_controllers_after_return = false;
   bool start_cancelled = false;  // Cancel on "Starting the game…": the game was ended
   bool shown = false;
   bool primed = false;
@@ -626,9 +627,6 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
         launcher::Log("the game exited (code 0x%08X) after %.1f s", exit_code,
                       double(SDL_GetTicks() - game_started_at) / 1000.0);
         game.Close();
-        launcher::ChooseGameInputReports();
-        SDL_InitSubSystem(SDL_INIT_GAMEPAD);
-        launcher::OpenControllers();
         SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
         // The releases of the key or click that started the game went unseen (the launcher took no input since).
         io.ClearInputKeys();
@@ -649,7 +647,9 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
         ui::gfx::RecreateSwapChain("back from the game");
         launcher::Log("back: %s, %s", GetForegroundWindow() == hwnd ? "in front" : "NOT in front (another window has it)",
                       FocusText(window));
-        LogGamepads("after the game");
+        // Draw the launcher once before looking for controllers again. SDL and GameInput can take a moment to
+        // enumerate devices; the window is already back while that happens.
+        restore_controllers_after_return = true;
         returned_at = SDL_GetTicks();
         log_first_input = true;
         logged_unprimed = false;
@@ -839,6 +839,21 @@ extern "C" __declspec(dllexport) int __cdecl GXNovaRun(const GXNovaStart* start)
     ui::gfx::BeginFrame(ui::col::kBackground);
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     ui::gfx::Present();
+    if (restore_controllers_after_return) {
+      const uint64_t returned = SDL_GetTicks();
+      launcher::ChooseGameInputReports();
+      SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+      launcher::OpenControllers();
+      // Input gathered while the controller subsystem was restarting belongs to the transition, not the Play page.
+      // In particular, a key pressed as the launcher reappears must not start another game.
+      SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_SCREEN_KEYBOARD_HIDDEN);
+      SDL_FlushEvents(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL);
+      SDL_FlushEvents(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_UP);
+      LogGamepads("after the game");
+      launcher::Log("controllers restored %.1f s after the launcher returned",
+                    double(SDL_GetTicks() - returned) / 1000.0);
+      restore_controllers_after_return = false;
+    }
     if (choosing) SDL_Delay(1);  // covered whole, Present may not wait for the screen
     last_drawn = SDL_GetTicks();
     // Drawing all the time for 10 s (more than 30 frames a second): which events kept it so.
