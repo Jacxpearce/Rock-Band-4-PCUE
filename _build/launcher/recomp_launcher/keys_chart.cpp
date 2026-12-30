@@ -200,22 +200,24 @@ Chart ReadChart(const std::string& data) {
     for (uint32_t n = r.Little32(); n; --n) item();
   };
   const auto text = [&] { return std::string(r.Take(r.Little32())); };
-  const auto skip = [&](size_t n) { return [&r, n] { r.Take(n); }; };
+  // Items of one size, passed over in one step: clang makes a loop of them a 128-bit division, which Windows' libraries
+  // have no function for.
+  const auto skip = [&](size_t size) { r.Take(uint64_t(r.Little32()) * size); };
   if (r.Little32() != 0x10) throw std::runtime_error("not a Rock Band 4 chart");
   each([&] {  // lyrics
     chart.tracks.push_back(text());
     each([&] { r.Take(4), text(); });
     r.Take(9);
   });
-  each([&] { each(skip(8)), each(skip(9)); });                     // drum fills
-  each([&] { text(), r.Take(8), each(skip(22)), r.Take(4); });     // animations
-  each([&] { each(skip(8)), r.Take(8); });                         // tom markers
-  each([&] { each([&] { each(skip(12)); }); });                    // lanes
-  each([&] { each([&] { each(skip(16)); }); });                    // trills
+  each([&] { skip(8), skip(9); });                               // drum fills
+  each([&] { text(), r.Take(8), skip(22), r.Take(4); });          // animations
+  each([&] { skip(8), r.Take(8); });                              // tom markers
+  each([&] { each([&] { skip(12); }); });                         // lanes
+  each([&] { each([&] { skip(16); }); });                         // trills
   each([&] { each([&] { each([&] { r.Take(4), text(); }); }); });  // drum mixes
   each([&] {
     const size_t from = r.at;
-    each([&] { r.Take(4), each(skip(22)); });
+    each([&] { r.Take(4), skip(22); });
     r.Take(4);
     chart.gems.emplace_back(from, r.at);
   });
