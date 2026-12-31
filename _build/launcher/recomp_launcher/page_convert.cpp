@@ -229,6 +229,113 @@ void App::BrowseCloneHero() {
       holder, window_, nullptr, false);
 }
 
+ImGuiID App::FiveLanePill(ImVec2 top_right) {
+  PillSpec spec = SoftPill(PadButton::kA);
+  spec.has_key = false;
+  spec.icon = Icon::kDrum;
+  spec.height = 44.0f;
+  spec.font = 17.0f;
+  spec.pad = 20.0f;
+  const ImVec2 pos(top_right.x - PillWidth(spec, t_.five_lane_button), top_right.y);
+  const bool working = five_lane_search_.valid() || five_lane_change_.valid();
+  if (PillButton("##five_lanes", pos, spec, t_.five_lane_button, !working).pressed) AskFiveLanes();
+  return ImGui::GetItemID();
+}
+
+void App::AskFiveLanes() {
+  AskConfirm(t_.five_lane_button, t_.five_lane_text, t_.cancel, nullptr, Icon::kFolder);
+  confirm_.buttons = 1;
+  std::vector<std::function<void()>> actions;
+  const std::filesystem::path library = CloneHeroFolder(exe_dir_);
+  if (!library.empty()) {
+    confirm_.choices.push_back(t_.five_lane_clone_hero);
+    actions.push_back([this, library] { SearchFiveLanes(library); });
+  }
+  confirm_.choices.push_back(t_.five_lane_choose);
+  actions.push_back([this] {
+    // As BrowseDlc: the dialog answers on a thread of its own, PollFiveLanes takes the folder.
+    auto* holder = new std::shared_ptr<DialogResult>(five_lane_dialog_);
+    SDL_ShowOpenFolderDialog(
+        [](void* userdata, const char* const* folders, int) {
+          auto* result = static_cast<std::shared_ptr<DialogResult>*>(userdata);
+          if (folders && folders[0]) {
+            std::lock_guard lock((*result)->mutex);
+            (*result)->path = folders[0];
+          }
+          delete result;
+        },
+        holder, window_, nullptr, false);
+  });
+  if (const int added = FiveLaneTagsAdded(exe_dir_)) {
+    confirm_.choices.push_back(Format(t_.five_lane_undo, added));
+    actions.push_back([this] { ChangeFiveLanes({}); });
+  }
+  confirm_.choose = [actions](size_t i) { actions[i](); };
+}
+
+void App::FiveLaneWorking(const char* text) {
+  five_lane_stop_ = false;
+  five_lane_card_ = true;
+  confirm_ = ConfirmDialog{};
+  AskConfirm(t_.five_lane_button, text, t_.convert_stop, [this] {
+    five_lane_stop_ = true;
+    five_lane_card_ = false;
+  });
+  confirm_.buttons = 1;
+  confirm_.busy = true;
+}
+
+void App::SearchFiveLanes(const std::filesystem::path& folder) {
+  FiveLaneWorking(t_.five_lane_searching);
+  five_lane_search_ = std::async(std::launch::async, [this, folder] { return FindFiveLaneSongs(folder, five_lane_stop_); });
+}
+
+void App::ChangeFiveLanes(std::vector<std::filesystem::path> songs) {
+  FiveLaneWorking(t_.five_lane_changing);
+  five_lane_change_ = std::async(std::launch::async, [this, dir = exe_dir_, songs = std::move(songs)] {
+    return songs.empty() ? UndoFiveLaneTags(dir, five_lane_stop_) : AddFiveLaneTag(dir, songs, five_lane_stop_);
+  });
+}
+
+void App::PollFiveLanes() {
+  if (confirm_.open && !five_lane_card_) return;  // another question: after it
+  const auto ready = [](const auto& task) {
+    return task.valid() && task.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+  };
+  if (!five_lane_search_.valid() && !five_lane_change_.valid()) {
+    std::optional<std::string> chosen;
+    {
+      std::lock_guard lock(five_lane_dialog_->mutex);
+      chosen.swap(five_lane_dialog_->path);
+    }
+    if (chosen) SearchFiveLanes(PathOf(*chosen));
+  } else if (ready(five_lane_search_)) {
+    const FiveLaneSearch found = five_lane_search_.get();
+    if (!five_lane_card_) return;  // stopped
+    five_lane_card_ = false;
+    confirm_ = ConfirmDialog{};
+    char text[512];
+    std::snprintf(text, sizeof(text), t_.five_lane_found, found.looked, found.told, found.unsure);
+    std::string all = text;
+    if (found.packed) all += "\n\n" + Format(t_.five_lane_packed, found.packed);
+    if (!found.songs.empty()) all += std::string("\n\n") + t_.five_lane_kept;
+    const int songs = int(found.songs.size());
+    AskConfirm(Format(t_.five_lane_found_title, songs), all, songs ? t_.five_lane_add : t_.close,
+               songs ? std::function<void()>([this, list = found.songs] { ChangeFiveLanes(list); }) : nullptr, Icon::kFolder);
+    if (!songs) confirm_.buttons = 1;
+  } else if (ready(five_lane_change_)) {
+    const FiveLaneResult result = five_lane_change_.get();
+    five_lane_card_ = false;
+    confirm_ = ConfirmDialog{};
+    std::string text = result.failed ? Format(t_.five_lane_failed, result.failed) + "\n\n" : std::string();
+    if (result.changed) text += t_.five_lane_done;
+    AskConfirm(Format(t_.five_lane_done_title, result.changed), text, t_.close, nullptr,
+               result.failed ? Icon::kAlert : Icon::kCheck);
+    confirm_.buttons = 1;
+    if (result.changed) StartCloneHeroScan();
+  }
+}
+
 void App::StartCloneHeroScan() {
 #ifdef GAME_PS4_TITLE_ID
   if (clone_hero_scan_.valid() || clone_hero_conversion_.Get().state == Conversion::State::kRunning) {
@@ -741,11 +848,13 @@ void App::CloneHeroBoard(const ImRect& window) {
 
   // --- The title and its line ---
   DrawLabel(kBoardTitle, ImVec2(left, top), col::kText, t_.clone_hero_title, Px(44.0f * 1.1f));
+  const ImGuiID five_lane_id = FiveLanePill(ImVec2(right, top));
   float y = top + Px(44.0f * 1.1f + 8.0f);
   y += DrawParagraph(kBoardIntro, ImVec2(left, y), right - left, 1.4f, ink::kWarmQuiet, t_.clone_hero_intro);
 
   // --- The library's card ---
   std::vector<std::array<ImGuiID, 2>> nav;
+  nav.push_back({five_lane_id, five_lane_id});
   const ImRect card(ImVec2(left, y + Px(22.0f)), ImVec2(right, y + Px(22.0f + 114.0f)));
   {
     FillRect(card, Hex(0xFFFFFF, 9), 18.0f);
@@ -905,11 +1014,13 @@ void App::ConvertBoard(const ImRect& window) {
 
   // --- The title and its line ---
   DrawLabel(kBoardTitle, ImVec2(left, top), col::kText, t_.dlc_card_convert, Px(44.0f * 1.1f));
+  const ImGuiID five_lane_id = FiveLanePill(ImVec2(right, top));
   float y = top + Px(44.0f * 1.1f + 8.0f);
   y += DrawParagraph(kBoardIntro, ImVec2(left, y), right - left, 1.4f, ink::kWarmQuiet, t_.convert_card_line);
 
   // --- The card: the source, Add folder… and Add files… ---
   std::vector<std::array<ImGuiID, 2>> nav;
+  nav.push_back({five_lane_id, five_lane_id});
   const ImRect card(ImVec2(left, y + Px(22.0f)), ImVec2(right, y + Px(22.0f + 114.0f)));
   {
     FillRect(card, Hex(0xFFFFFF, 9), 18.0f);

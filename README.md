@@ -96,6 +96,10 @@ Up to **four players**, each with their own controller and instrument. Set them 
 - Each pad can have its own lightest hit, and hits that one pad sets off on another can be ignored.
 - **Expert+:** converted Clone Hero songs with notes for a second kick pedal get an Expert+ row under Expert.
   Their original drum chart is kept with the converted song, so it still works in a copied add-on.
+- **Guitar Hero songs' drums:** a Clone Hero song from Guitar Hero World Tour or a later game is recognised even when its
+  song.ini does not say that it has five lanes. **Fix Guitar Hero drums** (DLC → Clone Hero or Convert) adds the missing
+  `five_lane_drums = True` line to the songs of a folder; it shows how many first, and can be undone. A song without any
+  drum fills gets them when it is converted, so Overdrive can be started on the drums.
 - **Five-lane drums** (Guitar Hero charts for Clone Hero) are converted to Pro Drums: yellow and orange are cymbals, blue
   and green are toms.
 

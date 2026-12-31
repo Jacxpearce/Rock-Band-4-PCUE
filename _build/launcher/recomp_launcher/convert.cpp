@@ -1162,7 +1162,13 @@ void Conversion::RunForgeTool(fs::path forgetool, fs::path work, fs::path output
         if (code == 0) {
           if (const size_t notes = FixFiveLaneDrums(source.path, project / "notes.mid")) {
             Log("convert: %s: %d five-lane drum notes put in their lanes", source.Label().c_str(), int(notes));
+          } else if (const size_t more = MakeFiveLaneProject(source.path, project)) {
+            Log("convert: %s: a Guitar Hero song's drums: five lanes, %d notes are cymbals", source.Label().c_str(), int(more));
           }
+          if (const size_t fills = AddDrumFills(project / "notes.mid")) {
+            Log("convert: %s: no drum fills to start Overdrive with: %d added", source.Label().c_str(), int(fills));
+          }
+          if (MakeCrashesGreen(project)) Log("convert: %s: its orange cymbals are green, not blue", source.Label().c_str());
         }
       }
       package = folder / "song_rb3con";

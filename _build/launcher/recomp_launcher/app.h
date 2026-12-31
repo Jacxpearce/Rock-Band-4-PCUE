@@ -901,6 +901,19 @@ class App {
   int clone_hero_known_ = 0;  // songs made before the running making
   int clone_hero_left_ = 0;   // songs the player's Stop left unmade: Continue, or the next start, makes them
   bool clone_hero_remove_others_ = false;  // the next reading removes the songs of folders chosen before
+  // "Fix Guitar Hero drums", on the Convert and Clone Hero boards (FindFiveLaneSongs, expert_plus_charts.h): what to do,
+  // the search, what it found, then the change or its undo, each on the question's card.
+  ImGuiID FiveLanePill(ImVec2 top_right);
+  void AskFiveLanes();
+  void FiveLaneWorking(const char* text);
+  void SearchFiveLanes(const std::filesystem::path& folder);
+  void ChangeFiveLanes(std::vector<std::filesystem::path> songs);  // none: the undo
+  void PollFiveLanes();
+  std::shared_ptr<DialogResult> five_lane_dialog_ = std::make_shared<DialogResult>();
+  std::future<FiveLaneSearch> five_lane_search_;
+  std::future<FiveLaneResult> five_lane_change_;
+  std::atomic<bool> five_lane_stop_{false};
+  bool five_lane_card_ = false;  // the card says what runs
   bool clone_hero_rescan_ = false;  // the folder changed while it was read or made: again after
   Conversion::State clone_hero_seen_ = Conversion::State::kIdle;
   std::set<size_t> clone_hero_saved_;                          // the songs of this conversion that the index has already

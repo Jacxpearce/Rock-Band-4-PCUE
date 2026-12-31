@@ -1042,6 +1042,28 @@ struct Texts {
       "stay each time the launcher starts.\n\nYour own Clone Hero files are not moved or deleted.";
   const char* clone_hero_keep = "Keep and change";
   const char* clone_hero_remove = "Remove and change";
+  // "Fix Guitar Hero drums" (page_convert.cpp, AskFiveLanes).
+  const char* five_lane_button = "Fix Guitar Hero drums";
+  const char* five_lane_text =
+      "Guitar Hero drums have five lanes. Without \"five_lane_drums = True\" in its song.ini, a song's cymbals can come "
+      "out as toms. This looks through a folder of Clone Hero songs and adds the line where it is missing. You see how many "
+      "songs before anything is changed.";
+  const char* five_lane_clone_hero = "Look in my Clone Hero folder";
+  const char* five_lane_choose = "Choose a folder\xE2\x80\xA6";
+  const char* five_lane_undo = "Undo: take the line out again (songs: %d)";
+  const char* five_lane_searching = "Looking through the songs. Nothing is changed.";
+  const char* five_lane_changing = "Changing the songs' song.ini files.";
+  const char* five_lane_found_title = "Songs that need the line: %d";
+  const char* five_lane_found =
+      "Songs found: %d. Already have it: %d. Not sure, left as they are: %d (their names are in the log).";
+  const char* five_lane_packed = "Need it, but are .sng files, which are not changed: %d. Converting them handles it.";
+  const char* five_lane_kept = "Each song.ini as it was is kept, so this can be undone.";
+  const char* five_lane_add = "Add the line";
+  const char* five_lane_done_title = "Songs changed: %d";
+  const char* five_lane_failed = "Could not be changed: %d (their names are in the log).";
+  const char* five_lane_done =
+      "Songs in your Clone Hero folder are added to the game again by themselves. Songs you converted in Convert keep "
+      "their old drums until you convert them again.";
   const char* convert_songs = "Songs to convert";
   const char* convert_songs_one = "1 song";
   const char* convert_songs_count = "%d songs";

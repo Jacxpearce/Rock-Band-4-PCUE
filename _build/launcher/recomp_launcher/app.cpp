@@ -319,6 +319,7 @@ bool App::Busy() const {
          hue_.Running() || game_running_ || (page_ == Page::kOnlineTab && settings_.o.online_play) || update_check_.valid() || updating || dlc_scan_.valid() || dlc_listing_.valid() ||
          dlc_freeing_.valid() || dlc_free_confirm_ || dlc_search_.valid() ||
          dlc_install_.Get().state == DlcInstall::State::kRunning || mic_meter_.stream || preparing_ ||
+         five_lane_search_.valid() || five_lane_change_.valid() ||
          mod_packs_scan_.valid() || mod_pack_adding_.valid() ||
          mod_pack_preparation_.Get().state == ModPackPreparation::State::kRunning ||
          convert_scan_.valid() || conversion_.Get().state == Conversion::State::kRunning ||
@@ -359,6 +360,7 @@ std::string App::BusyReasons() const {
   add(mod_packs_scan_.valid() || mod_pack_adding_.valid() ||
           mod_pack_preparation_.Get().state == ModPackPreparation::State::kRunning,
       "the mod packs");
+  add(five_lane_search_.valid() || five_lane_change_.valid(), "the Guitar Hero drums");
   add(convert_scan_.valid() || conversion_.Get().state == Conversion::State::kRunning, "the Convert tab");
   for (const char* name : module_->BusyWith()) add(true, name);
   add(mic_meter_.stream != nullptr, "the microphone's meter");
@@ -769,6 +771,9 @@ void App::WaitForTasks() {
   WaitLogged(mod_packs_scan_, "the Mods folder's reading");
   WaitLogged(mod_pack_adding_, "a mod pack's addition");
   module_->WaitForTasks();
+  five_lane_stop_ = true;
+  WaitLogged(five_lane_search_, "the search for Guitar Hero drums");
+  WaitLogged(five_lane_change_, "the Guitar Hero drums' change");
   WaitLogged(convert_scan_, "the Convert tab's search");
   WaitLogged(clone_hero_scan_, "the Clone Hero library's reading");
   expert_plus_charts_.Stop();
@@ -967,6 +972,7 @@ void App::FrameContents(ImVec2 size) {
   PollUpdates();
   PollHue();
   PollDlc();
+  PollFiveLanes();
   PollModPacks();
   PollConvert();
   PollCloneHero();
