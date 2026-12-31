@@ -77,3 +77,13 @@ recomp_launcher_add(rb4_launcher
     SDK_DIR "${REXSDK_DIR}"
     INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/res")
 target_compile_definitions(rb4_launcher PRIVATE RECOMP_HAS_ICON)
+
+# The web page that controls the game from a phone (web/): its server, in the launcher, with cpp-httplib (MIT; one
+# header, sdk/thirdparty/cpp-httplib), and the page's files (web/page/), resources of gxnova.dll (res/launcher.rc).
+target_sources(rb4_launcher_dll PRIVATE web/app_web.cpp web/server.cpp web/game_link.cpp web/song_queue.cpp
+    web/song_library.cpp web/play_stats.cpp web/vote.cpp)
+target_include_directories(rb4_launcher_dll PRIVATE web)
+target_include_directories(rb4_launcher PRIVATE web)
+target_include_directories(rb4_launcher_dll SYSTEM PRIVATE "${REXSDK_DIR}/thirdparty/cpp-httplib")
+file(GLOB web_page CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/web/page/*")
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/res/launcher.rc" APPEND PROPERTY OBJECT_DEPENDS "${web_page}")
