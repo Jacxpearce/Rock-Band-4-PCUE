@@ -105,6 +105,8 @@ Up to **four players**, each with their own controller and instrument. Set them 
   Calibrate the audio again after changing it. **Output device** picks where it plays.
 - **Surround sound:** 5.1 and 7.1 play when the device is set up as surround in Windows' sound settings, with low latency
   audio off.
+- **Stage Fireworks** (RB4PC Settings → Sound, or with the volumes in the Start menu): how loud the bangs on the stage are,
+  60% at first.
 
 ## Options in the Start menu
 
