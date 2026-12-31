@@ -25,6 +25,7 @@
 #include <nlohmann/json.hpp>
 
 #include "people.h"
+#include "song_library.h"
 
 namespace launcher::web {
 
@@ -37,6 +38,8 @@ struct Host {
   std::function<std::string(const std::string&)> file;
   // The name of a source code of songs ("rb3" is "Rock Band 3"). The songs' thread.
   std::function<std::string(const std::string&)> source_name;
+  // Files of the game's archives (song_library.h). The songs' thread.
+  ArchiveReader read_archives;
   // Who each of the game's four players is, with who they can be; and one of them changed (1 to 4, "profile:<id>",
   // "name:<name>" or "" for nobody): "" when saved, else what is wrong. In Tick only.
   std::function<nlohmann::json()> read_players;

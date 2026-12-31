@@ -20,6 +20,7 @@
 #include <nlohmann/json.hpp>
 
 #include "app.h"
+#include "character_mods.h"  // ReadGameFiles
 #include "convert.h"
 #include "dlc.h"  // GameUserDataFolder
 #include "launcher_log.h"
@@ -116,6 +117,14 @@ void App::WebTick() {
       // The two the game names itself; the others as it shows them (rb4_sources.txt first).
       const std::string name = code == "rb4" ? "Rock Band 4" : code == "rb4_rivals" ? "Rock Band Rivals" : SourceName(exe_dir, code);
       return known->emplace(code, name).first->second;
+    };
+    host.read_archives = [exe_dir = exe_dir_](const std::function<bool(const std::string&)>& wanted) {
+      std::string error;
+      std::vector<std::pair<std::string, std::string>> files;
+      for (characters::GameFile& file : characters::ReadGameFiles(exe_dir, wanted, &error))
+        files.emplace_back(std::move(file.path), std::move(file.bytes));
+      if (!error.empty()) Log("web: the songs of the game's archives: %s", error.c_str());
+      return files;
     };
     // Who each player is: a profile, or a name typed ("text": what goes before it).
     host.read_players = [this] {

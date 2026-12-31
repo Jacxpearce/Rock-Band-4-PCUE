@@ -5,6 +5,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <string_view>
 
 #include <nlohmann/json.hpp>
 
@@ -51,8 +52,8 @@ std::string ReadStart(const fs::path& file, size_t size) {
   return data;
 }
 
-// A param.sfo's TITLE (its key table, entries of 16 bytes after the 20-byte header).
-std::string SfoTitle(const fs::path& sfo) {
+// A text of a param.sfo, "TITLE" (its key table, entries of 16 bytes after the 20-byte header).
+std::string SfoText(const fs::path& sfo, const char* name) {
   const std::string data = ReadStart(sfo, 0x10000);
   const auto u16 = [&](size_t at) { return size_t(NumberAt<uint16_t>(data, at)); };
   const auto u32 = [&](size_t at) { return size_t(NumberAt<uint32_t>(data, at)); };
@@ -60,10 +61,22 @@ std::string SfoTitle(const fs::path& sfo) {
   const size_t keys = u32(8), values = u32(12), count = std::min<size_t>(u32(16), 64);
   for (size_t i = 0; i < count; ++i) {
     const size_t entry = 20 + i * 16, key = keys + u16(entry);
-    if (key >= data.size() || std::strcmp(data.c_str() + key, "TITLE") != 0) continue;
+    if (key >= data.size() || std::strcmp(data.c_str() + key, name) != 0) continue;
     return TextAt(data, values + u32(entry + 12), u32(entry + 4));
   }
   return {};
+}
+
+// A song from its record. The same song twice: the first one read stays.
+void AddSong(const std::string& record, const std::string& file_name, const std::string& pack,
+             const std::function<std::string(const std::string&)>& source_name, Library& library) {
+  Song song;
+  std::string code;
+  if (!ParseSong(record, file_name, &song, &code)) return;
+  if (!library.by_name.emplace(song.name, library.songs.size()).second) return;
+  song.source = ValidUtf8(source_name(code));
+  song.pack = pack;
+  library.songs.push_back(std::move(song));
 }
 
 // A folder of songs: a folder for each.
@@ -76,16 +89,34 @@ void AddSongs(const fs::path& songs, const std::string& pack,
     if (!dir->is_directory(inner)) continue;
     for (fs::directory_iterator file(dir->path(), inner), last; !inner && file != last; file.increment(inner)) {
       if (file->path().extension() != ".songdta_ps4") continue;
-      Song song;
-      std::string code;
-      if (!ParseSong(ReadStart(file->path(), kRecord), Utf8Of(file->path().stem()), &song, &code)) continue;
-      // The same song twice: the first one read stays.
-      if (!library.by_name.emplace(song.name, library.songs.size()).second) continue;
-      song.source = ValidUtf8(source_name(code));
-      song.pack = pack;
-      library.songs.push_back(std::move(song));
+      AddSong(ReadStart(file->path(), kRecord), Utf8Of(file->path().stem()), pack, source_name, library);
     }
   }
+}
+
+// The songs in the game's archives: the disc's in songs/, those of Rivals in songs_rivals/, there without the add-on too.
+// Not patched_songs/: newer files for add-ons' songs, whether the player has them or not.
+void AddArchivedSongs(bool rivals, const std::function<std::string(const std::string&)>& source_name,
+                      const ArchiveReader& read_archives, const std::atomic<bool>& stop, Library& library) {
+  constexpr std::string_view kExtension = ".songdta_ps4";
+  // Beside the disc's songs, but none: the tutorials' and the tour's opening.
+  constexpr std::string_view kNoSongs[] = {"igstutorial1", "igstutorial2", "btm_mode_intro"};
+  const auto name_of = [&](const std::string& path) {
+    const size_t start = path.rfind('/') + 1;
+    return path.substr(start, path.size() - start - kExtension.size());
+  };
+  const auto files = read_archives([&](const std::string& path) {
+    if (stop || !path.ends_with(kExtension)) return false;
+    if (!path.starts_with("songs/") && !(rivals && path.starts_with("songs_rivals/"))) return false;
+    return std::find(std::begin(kNoSongs), std::end(kNoSongs), name_of(path)) == std::end(kNoSongs);
+  });
+  for (const auto& [path, record] : files) AddSong(record, name_of(path), "", source_name, library);
+}
+
+// Whether an add-on is the Rivals expansion, which has no files: it unlocks what the game's archives hold.
+bool IsRivals(const fs::path& addon) {
+  constexpr std::string_view kLabel = "RBEXPANSIONPACK1";
+  return Utf8Of(addon.filename()) == kLabel || SfoText(addon / "sce_sys" / "param.sfo", "CONTENT_ID").ends_with(kLabel);
 }
 
 size_t CountFolders(const fs::path& folder) {
@@ -162,9 +193,9 @@ bool ParseSong(const std::string& record, const std::string& file_name, Song* so
 
 std::shared_ptr<const Library> ReadLibrary(const fs::path& exe_dir, const std::string& title_id,
                                            const std::function<std::string(const std::string&)>& source_name,
-                                           const std::atomic<bool>& stop) {
+                                           const ArchiveReader& read_archives, const std::atomic<bool>& stop) {
   auto library = std::make_shared<Library>();
-  // The game's own: a songs folder of its files, three folders down at most.
+  // The game's own, those outside its archives: a songs folder of its files, three folders down at most.
   {
     std::error_code ec;
     for (fs::recursive_directory_iterator it(exe_dir / "assets", fs::directory_options::skip_permission_denied, ec), end;
@@ -199,10 +230,11 @@ std::shared_ptr<const Library> ReadLibrary(const fs::path& exe_dir, const std::s
       addons.push_back(fs::path(std::u8string(line.begin(), line.end())));
     }
   }
+  AddArchivedSongs(std::any_of(addons.begin(), addons.end(), IsRivals), source_name, read_archives, stop, *library);
   for (const fs::path& addon : addons) {
     if (stop) break;
     const fs::path songs = addon / "songs";
-    AddSongs(songs, CountFolders(songs) > 1 ? SfoTitle(addon / "sce_sys" / "param.sfo") : std::string(), source_name,
+    AddSongs(songs, CountFolders(songs) > 1 ? SfoText(addon / "sce_sys" / "param.sfo", "TITLE") : std::string(), source_name,
              stop, *library);
   }
 

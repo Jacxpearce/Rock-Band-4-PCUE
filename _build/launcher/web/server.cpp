@@ -270,7 +270,7 @@ struct Server::Impl {
     StopReading();
     reading = std::thread([this] {
       const auto start = std::chrono::steady_clock::now();
-      auto read = ReadLibrary(host.exe_dir, host.title_id, host.source_name, stop_reading);
+      auto read = ReadLibrary(host.exe_dir, host.title_id, host.source_name, host.read_archives, stop_reading);
       if (stop_reading) return;
       const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
       Log(std::to_string(read->songs.size()) + " songs read in " + std::to_string(ms) + " ms");
