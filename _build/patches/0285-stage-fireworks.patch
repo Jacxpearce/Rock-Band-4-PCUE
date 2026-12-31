@@ -8,31 +8,15 @@ The bang of the venues' flash pots ("InGame SFX/VenueFX/flashpot") is much loude
 rb4_fireworks_volume percent, 60 when it is not set: Stage Fireworks in RB4PC Settings > Sound, and Fireworks with the
 instruments' volumes in the Start menu, 0 to 100%.
 ---
- src/rb4native/host/runtime.cpp       | 78 ++++++++++++++++++++++++++++
+ src/rb4native/host/runtime.cpp       | 76 ++++++++++++++++++++++++++++
  src/rb4native/host/settings_page.cpp | 11 +++-
- 2 files changed, 87 insertions(+), 2 deletions(-)
+ 2 files changed, 85 insertions(+), 2 deletions(-)
 
 diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
-index 8cc871c..226da28 100644
+index 8cc871c..b41d7ee 100644
 --- a/src/rb4native/host/runtime.cpp
 +++ b/src/rb4native/host/runtime.cpp
-@@ -3,6 +3,7 @@
- 
- #include "rb4native/host/runtime.h"
- 
-+#include <algorithm>
- #include <atomic>
- #include <cstdio>
- #include <cstdlib>
-@@ -13,6 +14,7 @@
- #include <mutex>
- #include <set>
- #include <string>
-+#include <type_traits>
- 
- #include <windows.h>
- 
-@@ -90,6 +92,7 @@ void StageKitOff();       // stage_kit.cpp
+@@ -90,6 +90,7 @@ void StageKitOff();       // stage_kit.cpp
  void PatchSongSources();  // song_sources.cpp
  void PatchStartMenu();    // start_menu.cpp
  void PatchGuestPlayers();  // guest_players.cpp
@@ -40,7 +24,7 @@ index 8cc871c..226da28 100644
  void PatchInstrumentVolumes();  // instrument_volumes.cpp
  void PatchVocalOverdrive();     // vocal_overdrive.cpp
  void PatchSettingsPage();  // settings_page.cpp
-@@ -539,6 +542,74 @@ void PatchSounds() {
+@@ -539,6 +540,74 @@ void PatchSounds() {
      if (Music().Active()) Log("menu music: %s", Option("rb4_menu_music").c_str());
  }
  
@@ -115,7 +99,7 @@ index 8cc871c..226da28 100644
  // The ways to the PlayStation Store, which is not there on a PC (the main menu's is taken out of its scene by the
  // launcher: character_mods.cpp).
  SYSV void AskForStore(void*) {}
-@@ -835,6 +906,7 @@ void PrepareImage(const fs::path& game_folder) {
+@@ -835,6 +904,7 @@ void PrepareImage(const fs::path& game_folder) {
      }
      PatchBot();
      PatchSounds();
@@ -123,7 +107,7 @@ index 8cc871c..226da28 100644
      PatchStore();
      PatchDrumNavigation();
      PatchTrackSpeed();
-@@ -1023,6 +1095,12 @@ void RunGame(Core::Loader::SymbolsResolver& hle, const std::vector<std::string>&
+@@ -1023,6 +1093,12 @@ void RunGame(Core::Loader::SymbolsResolver& hle, const std::vector<std::string>&
  
  } // namespace
  
