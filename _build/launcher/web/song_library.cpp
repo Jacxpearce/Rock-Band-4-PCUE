@@ -103,6 +103,42 @@ std::string Lower(std::string text) {
   return text;
 }
 
+// The genre as the game shows it, of the code its record has ("southernrock"); a code not known, as it is.
+std::string GenreName(const std::string& code) {
+  static const std::map<std::string, std::string> kNames{{"alternative", "Alternative"},
+                                                         {"blues", "Blues"},
+                                                         {"classical", "Classical"},
+                                                         {"classicrock", "Classic Rock"},
+                                                         {"country", "Country"},
+                                                         {"emo", "Emo"},
+                                                         {"fusion", "Fusion"},
+                                                         {"glam", "Glam"},
+                                                         {"grunge", "Grunge"},
+                                                         {"hiphoprap", "Hip-Hop/Rap"},
+                                                         {"indierock", "Indie Rock"},
+                                                         {"inspirational", "Inspirational"},
+                                                         {"jazz", "Jazz"},
+                                                         {"jrock", "J-Rock"},
+                                                         {"latin", "Latin"},
+                                                         {"metal", "Metal"},
+                                                         {"new_wave", "New Wave"},
+                                                         {"novelty", "Novelty"},
+                                                         {"numetal", "Nu-Metal"},
+                                                         {"other", "Other"},
+                                                         {"popdanceelectronic", "Pop/Dance/Electronic"},
+                                                         {"poprock", "Pop-Rock"},
+                                                         {"prog", "Prog"},
+                                                         {"punk", "Punk"},
+                                                         {"rbsoulfunk", "R&B/Soul/Funk"},
+                                                         {"reggaeska", "Reggae/Ska"},
+                                                         {"rock", "Rock"},
+                                                         {"southernrock", "Southern Rock"},
+                                                         {"urban", "Urban"},
+                                                         {"world", "World"}};
+  const auto it = kNames.find(Lower(code));
+  return it == kNames.end() ? code : it->second;
+}
+
 }  // namespace
 
 std::string ValidUtf8(const std::string& text) {
@@ -135,7 +171,7 @@ bool ParseSong(const std::string& record, const std::string& file_name, Song* so
   song->title = TextAt(record, kTitle, 256);
   song->artist = TextAt(record, kArtist, 256);
   song->album = TextAt(record, kAlbum, 256);
-  song->genre = TextAt(record, kGenre, 64);
+  song->genre = GenreName(TextAt(record, kGenre, 64));
   *source_code = TextAt(record, kSource, 18);
   // The name goes on a command's line: a word.
   const auto word = [](const std::string& text) {

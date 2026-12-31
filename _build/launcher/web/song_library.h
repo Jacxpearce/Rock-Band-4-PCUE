@@ -29,7 +29,8 @@ enum Part { kGuitar, kBass, kDrums, kVocals, kPartCount };
 
 struct Song {
   std::string name;  // the short name
-  std::string title, artist, album, genre;
+  std::string title, artist, album;
+  std::string genre;   // its name ("Southern Rock"), not its code
   std::string source;  // the name of where it comes from ("Rock Band 3", "Customs")
   std::string pack;    // the title of its add-on, when that one has several songs
   int year = 0;        // 0: not told
