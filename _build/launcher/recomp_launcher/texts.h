@@ -1047,7 +1047,8 @@ struct Texts {
   const char* five_lane_button = "Fix Guitar Hero drums";
   const char* five_lane_text =
       "Guitar Hero drums have five lanes. Without \"five_lane_drums = True\" in its song.ini, a song's cymbals can come "
-      "out as toms. This looks through a folder of Clone Hero songs and adds the line where it is missing. You see how many "
+      "out as toms. This looks through a folder of Clone Hero songs and adds the line where it is missing, or turns it on in "
+      "songs that clearly have five lanes. You see how many "
       "songs before anything is changed.";
   const char* five_lane_clone_hero = "Look in my Clone Hero folder";
   const char* five_lane_choose = "Choose a folder\xE2\x80\xA6";

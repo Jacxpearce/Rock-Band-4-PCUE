@@ -98,8 +98,9 @@ Up to **four players**, each with their own controller and instrument. Set them 
   Their original drum chart is kept with the converted song, so it still works in a copied add-on.
 - **Guitar Hero songs' drums:** a Clone Hero song from Guitar Hero World Tour or a later game is recognised even when its
   song.ini does not say that it has five lanes. **Fix Guitar Hero drums** (DLC → Clone Hero or Convert) adds the missing
-  `five_lane_drums = True` line to the songs of a folder; it shows how many first, and can be undone. A song without any
-  drum fills gets them when it is converted, so Overdrive can be started on the drums.
+  `five_lane_drums = True` line to the songs of a folder, and turns on one that is set to 0 or False in a song that plainly
+  has five lanes; it shows how many first, and can be undone. A song without any drum fills gets them when it is converted,
+  so Overdrive can be started on the drums.
 - **Five-lane drums** (Guitar Hero charts for Clone Hero) are converted to Pro Drums: yellow and orange are cymbals, blue
   and green are toms.
 - **Modern Fills:** a fourth choice of drum fills, in the game's own Instrument Options. As Static Fills, but the song's own

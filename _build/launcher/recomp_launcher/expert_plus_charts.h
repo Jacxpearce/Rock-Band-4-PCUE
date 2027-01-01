@@ -28,8 +28,8 @@ size_t FixFiveLaneDrums(const std::filesystem::path& song, const std::filesystem
 // Whether a song's drums are a Guitar Hero kit's five lanes, by its song.ini and its chart.
 enum class DrumLanes {
   kNone,    // no drums, or nothing says so: four lanes
-  kTold,    // its song.ini has five_lane_drums, whichever way
-  kFive,    // it does not, and they are
+  kTold,    // its song.ini has five_lane_drums: on, or off and nothing plainly says otherwise
+  kFive,    // it does not, or says off, and they are
   kUnsure,  // the fifth lane has notes, but it has Rock Band's cymbals too, or only a few stray ones
 };
 DrumLanes DrumLanesOf(const std::filesystem::path& song);
@@ -48,7 +48,8 @@ bool MakeCrashesGreen(const std::filesystem::path& project);
 // in the project's notes.mid, a measure long, about every four measures. How many.
 size_t AddDrumFills(const std::filesystem::path& project_midi);
 
-// "five_lane_drums = True" put into the song.ini of the songs that need it (kFive), for Clone Hero too and for songs
+// "five_lane_drums = True" put into the song.ini of the songs that need it (kFive), in the place of a line that says it is
+// off, for Clone Hero too and for songs
 // made before the launcher did it itself.
 struct FiveLaneSearch {
   std::vector<std::filesystem::path> songs;  // the folders of those that need it

@@ -423,15 +423,16 @@ Drums DrumsOf(const fs::path& song) {
   std::sort(charts.begin(), charts.end(), [](const Chart& a, const Chart& b) { return a.first > b.first; });
   drums.count = CountLanes(charts.front());
   const auto [pads, fifth, marks] = drums.count;
-  if (IniValue(ini, "five_lane_drums")) {
-    drums.lanes = DrumLanes::kTold;
-    return drums;
-  }
-  if (!pads) return drums;
+  const std::optional<std::string> told = IniValue(ini, "five_lane_drums");
+  // Off is what some programs write in every song.ini: believed, unless the song is plainly one of five lanes.
+  const bool off = told && (told->empty() || *told == "0" || *told == "false");
+  if (told) drums.lanes = DrumLanes::kTold;
+  if (!pads || (told && !off)) return drums;
   const std::string pro = IniValue(ini, "pro_drums").value_or("");
   const bool rock_band = marks || pro == "true" || pro == "1";
   const bool game = FiveLaneGame(IniValue(ini, "icon").value_or(""));
   const bool stray = fifth < 8 || fifth * 200 < pads;
+  if (off && (rock_band || (!game && stray))) return drums;
   if (rock_band) {
     drums.lanes = fifth || game ? DrumLanes::kUnsure : DrumLanes::kNone;
   } else if (game || (fifth && !stray)) {
@@ -463,9 +464,26 @@ bool WriteAll(const fs::path& path, const Bytes& data) {
 
 constexpr const char* kFiveLaneTag = "five_lane_drums = True";
 
-// A song.ini with the tag, on a line of its own under its [song]; empty where it has none (or is no plain text).
+// Where a song.ini's lines of five_lane_drums are, without their ends.
+std::vector<std::pair<size_t, size_t>> FiveLaneLines(const std::string& text) {
+  std::vector<std::pair<size_t, size_t>> lines;
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    const std::string line = text.substr(at, end - at);
+    if (IniValue(line, "five_lane_drums")) lines.emplace_back(at, line.size() - (line.back() == '\r'));
+    at = end + 1;
+  }
+  return lines;
+}
+
+// A song.ini with the tag: in the place of the line that says it is off, or on a line of its own under its [song]; empty
+// where it has none (or is no plain text).
 Bytes WithFiveLaneTag(const Bytes& ini) {
-  const std::string text(ini.begin(), ini.end());
+  std::string text(ini.begin(), ini.end());
+  if (const auto lines = FiveLaneLines(text); !lines.empty()) {
+    for (auto line = lines.rbegin(); line != lines.rend(); ++line) text.replace(line->first, line->second, kFiveLaneTag);
+    return Bytes(text.begin(), text.end());
+  }
   for (size_t at = 0; at < text.size();) {
     const size_t end = text.find('\n', at);
     std::string line = text.substr(at, end == std::string::npos ? end : end - at);
@@ -806,10 +824,15 @@ FiveLaneResult UndoFiveLaneTags(const fs::path& exe_dir, const std::atomic<bool>
       continue;
     }
     Bytes before = kept;
-    if (now != WithFiveLaneTag(kept)) {  // changed since: only the line goes
+    if (now != WithFiveLaneTag(kept)) {  // changed since: only the line goes, or is what it was
       std::string text(now.begin(), now.end());
       const size_t at = text.find(kFiveLaneTag);
-      if (at != std::string::npos) text.erase(at, std::min(text.find('\n', at), text.size() - 1) + 1 - at);
+      const std::string was(kept.begin(), kept.end());
+      if (const auto lines = FiveLaneLines(was); at != std::string::npos && !lines.empty()) {
+        text.replace(at, std::strlen(kFiveLaneTag), was, lines.front().first, lines.front().second);
+      } else if (at != std::string::npos) {
+        text.erase(at, std::min(text.find('\n', at), text.size() - 1) + 1 - at);
+      }
       before.assign(text.begin(), text.end());
     }
     if (now.empty() || before.empty() || (before != now && !WriteAll(path, before))) {
