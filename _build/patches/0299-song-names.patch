@@ -1,0 +1,634 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xyberlix <xyberlix@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 00:10:01 +0100
+Subject: [PATCH] Song menu: a song can be given another name
+
+Triangle (Y) in the song menu: letters to choose from, or typed on the PC's keyboard. The game asks one function
+for a song's title wherever it shows, sorts or searches by it, and gets the new one there. The song's files and what
+the game keeps of them stay as they are; the names are in renamed_songs.txt next to RB4.exe.
+---
+ CMakeLists.txt                       |   1 +
+ src/rb4native/host/runtime.cpp       |   2 +
+ src/rb4native/host/search_typing.cpp |  31 +++-
+ src/rb4native/host/song_menu.cpp     | 252 ++++++++++++++++++++++++---
+ src/rb4native/host/song_names.cpp    | 144 +++++++++++++++
+ 5 files changed, 407 insertions(+), 23 deletions(-)
+ create mode 100644 src/rb4native/host/song_names.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9142f74..53128cd 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1276,6 +1276,7 @@ set(RB4NATIVE_SOURCES
+     src/rb4native/host/preview_mixer.cpp
+     src/rb4native/host/quit_prompt.cpp
+     src/rb4native/host/song_menu.cpp
++    src/rb4native/host/song_names.cpp
+     src/rb4native/host/results_title.cpp
+     src/rb4native/host/redirect.h
+     src/rb4native/host/search_typing.cpp
+diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
+index b227392..4657658 100644
+--- a/src/rb4native/host/runtime.cpp
++++ b/src/rb4native/host/runtime.cpp
+@@ -109,6 +109,7 @@ void PatchTitleScreen();  // title_screen.cpp
+ void PatchSearchTyping();  // search_typing.cpp
+ void PatchMouseMenus(int player);  // mouse_menus.cpp
+ void PatchContentScan();  // content_scan.cpp
++void PatchSongNames();  // song_names.cpp
+ int MousePlayer();  // lib_pad.cpp
+ bool PatchPreviewMixer();  // preview_mixer.cpp
+ void PatchLibraryMusic();  // library_music.cpp
+@@ -938,6 +939,7 @@ void PrepareImage(const fs::path& game_folder) {
+     InstallDrumTiming(g_image.base);
+     InstallExpertPlus(g_image.base);
+     PatchContentScan();
++    PatchSongNames();
+     PatchGameActions(g_logs);  // nothing without the launcher's web page
+     RegisterCompanion(g_logs);  // nothing without RB4Native_companion.txt
+     g_prepared = true;
+diff --git a/src/rb4native/host/search_typing.cpp b/src/rb4native/host/search_typing.cpp
+index 1675a03..add19a4 100644
+--- a/src/rb4native/host/search_typing.cpp
++++ b/src/rb4native/host/search_typing.cpp
+@@ -30,8 +30,10 @@
+ #include <mutex>
+ #include <string>
+ 
++#include <SDL3/SDL_clipboard.h>
+ #include <SDL3/SDL_events.h>
+ #include <SDL3/SDL_keyboard.h>
++#include <SDL3/SDL_stdinc.h>
+ #include <windows.h>
+ 
+ #include "common/types.h"
+@@ -44,7 +46,9 @@ namespace rb4 {
+ 
+ bool InSong();                         // quit_prompt.cpp
+ bool IsKeyboardButton(SDL_Scancode key);  // lib_pad.cpp: one of the keyboard's player's
+-void SongMenuFocus(s32 song);             // song_menu.cpp
++void SongMenuFocus(s32 song);             // song_menu.cpp, these three
++int SongMenuState();                       // 0 not open, 1 open, 2 a name is typed
++void SongMenuType(const std::string& text);  // "\b" and "\n" too; "\x1b": Escape
+ 
+ namespace {
+ 
+@@ -145,6 +149,31 @@ bool SDLCALL OnEvent(void*, SDL_Event* event) {
+         return true;
+     }
+     const SDL_Keymod held = event->key.mod;
++    if (const int menu = SongMenuState(); menu == 1) {
++        return true;  // the search does not open under it
++    } else if (menu == 2) {
++        std::string text;
++        if ((held & SDL_KMOD_CTRL) && !(held & (SDL_KMOD_MODE | SDL_KMOD_ALT))) {
++            if (key == SDL_SCANCODE_V && !event->key.repeat) {
++                char* const clipboard = SDL_GetClipboardText();
++                if (clipboard) text = clipboard;
++                SDL_free(clipboard);
++                std::erase_if(text, [](char c) { return static_cast<unsigned char>(c) < 0x20; });
++            }
++        } else if (!(held & (SDL_KMOD_LALT | SDL_KMOD_GUI))) {
++            const bool once = key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER;
++            if (once && event->key.repeat) return true;
++            if (key == SDL_SCANCODE_ESCAPE) {
++                text = "\x1b";
++            } else if (const char32_t c = CharacterOf(key, held)) {
++                text = Utf8(c);
++            }
++        }
++        if (text.empty()) return true;
++        g_ours.set(size_t(key));
++        SongMenuType(text);
++        return true;
++    }
+     if (held & (SDL_KMOD_ALT | SDL_KMOD_GUI)) return true;
+     if ((held & SDL_KMOD_CTRL) && !(held & SDL_KMOD_MODE)) return true;  // AltGr, which writes characters, has both
+     if (!Typing() && !Opening()) {
+diff --git a/src/rb4native/host/song_menu.cpp b/src/rb4native/host/song_menu.cpp
+index 1723400..2fa062a 100644
+--- a/src/rb4native/host/song_menu.cpp
++++ b/src/rb4native/host/song_menu.cpp
+@@ -15,6 +15,9 @@
+ //
+ // Nothing is deleted here. A marked song is a line of marked_songs.txt next to RB4.exe, which the launcher shows and asks
+ // about: "number<TAB>the folder of the song (songs\<name> in its add-on)<TAB>title<TAB>artist", in UTF-8.
++//
++// Triangle (Y) gives the song another name (song_names.cpp), on letters drawn here or typed on the PC's keyboard
++// (search_typing.cpp sends the keys).
+ 
+ #include <algorithm>
+ #include <array>
+@@ -47,6 +50,9 @@ bool LauncherFonts(ImFont*& title, ImFont*& text, ImFont*& button);
+ std::string CharterOfSong(s32 id);                                                   // song_sources.cpp, these three
+ std::filesystem::path SongDataFile(s32 id);
+ std::string SourceNameOfSong(const std::string& origin, const std::string& short_name);
++std::string NewNameOfSong(s32 id);                                                   // song_names.cpp, these three
++bool RenameSong(s32 id, const std::string& name, const std::string& title);
++bool CanRenameSongs();
+ 
+ namespace {
+ 
+@@ -54,7 +60,8 @@ namespace fs = std::filesystem;
+ using PadData = Libraries::Pad::OrbisPadData;
+ using PadButtons = Libraries::Pad::OrbisPadButtonDataOffset;
+ 
+-constexpr u32 kCross = 0x4000, kCircle = 0x2000, kBack = 0x100000;
++constexpr u32 kCross = 0x4000, kCircle = 0x2000, kBack = 0x100000, kTriangle = 0x1000, kSquare = 0x8000, kStart = 0x8;
++constexpr u32 kUp = 0x10, kRight = 0x20, kDown = 0x40, kLeft = 0x80;
+ constexpr u64 kFresh = 400;    // ms since the library last took buttons: it is not on screen any more
+ constexpr u64 kBetween = 150;  // ms between two presses: a pad can be read by two of the game's functions
+ 
+@@ -63,6 +70,7 @@ struct SongInfo {
+     bool read = false;     // the thread is done
+     bool found = false;    // its data is
+     bool disc = false;     // not in an add-on
++    std::string own_title;  // in its data: `title` is the name the player gave it, if there is one
+     std::string title, artist, album, genre, source, charter, pack;
+     int track = 0, year = 0, seconds = 0, songs_in_pack = 0, vocal_parts = 0;
+     std::array<float, 5> ranks{};  // guitar, bass, drums, vocals, band
+@@ -86,6 +94,12 @@ u64 g_pressed_at = 0;
+ std::vector<Mark> g_marks;
+ bool g_marks_read = false;
+ bool g_not_saved = false;          // the list could not be written: said in the menu
++std::atomic<bool> g_renaming{false};
++std::string g_name;                // what is typed
++bool g_capital = false;            // the next letter
++bool g_not_renamed = false;        // it could not be written: said there
++int g_key_row = 0, g_key_column = 0;
++u64 g_repeat_at = 0;               // a button held down counts again then
+ 
+ std::string Utf8(const fs::path& path) {
+     const std::u8string text = path.u8string();
+@@ -205,7 +219,9 @@ constexpr size_t kLeastData = 0x3AC;
+ 
+ void Parse(const std::string& data, const std::string& short_name, SongInfo& song) {
+     song.found = true;
+-    song.title = TextAt(data, 0x24, 256);
++    song.own_title = TextAt(data, 0x24, 256);
++    song.title = NewNameOfSong(song.id);
++    if (song.title.empty()) song.title = song.own_title;
+     song.artist = TextAt(data, 0x124, 256);
+     song.album = TextAt(data, 0x224, 256);
+     song.track = At<s16>(data, 0x324);
+@@ -291,6 +307,7 @@ void OpenLocked(s32 id) {
+ // What is held stays with this until it is let go: Circle would leave the song list, Cross choose the song.
+ void CloseLocked() {
+     g_open = false;
++    g_renaming = false;
+     for (const auto& [pad, buttons] : g_previous) g_hidden[pad] |= buttons;
+ }
+ 
+@@ -298,6 +315,112 @@ bool LibraryUp() {
+     return GetTickCount64() - g_focus_at < kFresh && !InSong();
+ }
+ 
++// ---- Another name ----
++
++constexpr size_t kMostLetters = 80, kColumns = 10;
++constexpr const char* kLetters[] = {"1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-", "()[]&!?:/+"};
++constexpr int kLetterRows = int(std::size(kLetters));  // and under them the row of these, two columns each:
++constexpr const char* kWords[] = {"Shift", "Space", "Delete", "+ Source", "Save"};
++
++size_t Letters(const std::string& text) {
++    return size_t(std::ranges::count_if(text, [](char c) { return (u8(c) & 0xC0) != 0x80; }));
++}
++
++// A name begins with a capital, and so do its words.
++void NextLetterLocked() {
++    g_capital = g_name.empty() || g_name.back() == ' ' || g_name.back() == '(' || g_name.back() == '[';
++}
++
++void TypeLocked(const std::string& text) {
++    if (Letters(g_name) + Letters(text) > kMostLetters || g_name.size() + text.size() > 250) return;
++    g_name += text;
++    NextLetterLocked();
++}
++
++void DeleteLetterLocked() {
++    while (!g_name.empty() && (u8(g_name.back()) & 0xC0) == 0x80) g_name.pop_back();
++    if (!g_name.empty()) g_name.pop_back();
++    NextLetterLocked();
++}
++
++void BeginRenameLocked() {
++    if (!g_song.found || !CanRenameSongs()) return;
++    g_name = g_song.title;
++    g_key_row = 1;
++    g_key_column = 0;
++    g_not_renamed = false;
++    NextLetterLocked();
++    g_renaming = true;
++}
++
++void SaveNameLocked() {
++    std::string name = g_name;
++    while (!name.empty() && name.back() == ' ') name.pop_back();
++    name.erase(0, std::min(name.find_first_not_of(' '), name.size()));
++    g_not_renamed = !RenameSong(g_song.id, name, g_song.own_title);
++    if (g_not_renamed) {
++        Log("song menu: renamed_songs.txt could not be written");
++        return;
++    }
++    g_song.title = name.empty() ? g_song.own_title : name;
++    Log("song menu: %s is now %s", g_song.own_title.c_str(), g_song.title.c_str());
++    // Marked, it is on that list by its new name too.
++    bool listed = false;
++    for (Mark& mark : g_marks) {
++        if (mark.id == g_song.id) mark.title = Clean(g_song.title), listed = true;
++    }
++    if (listed) WriteMarksLocked();
++    g_renaming = false;
++}
++
++void PressKeyLocked() {
++    if (g_key_row < kLetterRows) {
++        char c = kLetters[g_key_row][g_key_column];
++        if (g_capital && c >= 'a' && c <= 'z') c = char(c - 32);
++        TypeLocked(std::string(1, c));
++        return;
++    }
++    switch (g_key_column / 2) {
++    case 0: g_capital = !g_capital; break;
++    case 1: TypeLocked(" "); break;
++    case 2: DeleteLetterLocked(); break;
++    case 3:
++        if (!g_song.source.empty()) TypeLocked((g_name.empty() || g_name.back() == ' ' ? "(" : " (") + g_song.source + ")");
++        break;
++    case 4: SaveNameLocked(); break;
++    }
++}
++
++void MoveKeyLocked(u32 direction) {
++    const bool words = g_key_row == kLetterRows;
++    const int step = words ? 2 : 1;
++    if (direction & kUp) g_key_row = (g_key_row + kLetterRows) % (kLetterRows + 1);
++    if (direction & kDown) g_key_row = (g_key_row + 1) % (kLetterRows + 1);
++    if (direction & kLeft) g_key_column = (g_key_column + int(kColumns) - step) % int(kColumns);
++    if (direction & kRight) g_key_column = (g_key_column + step) % int(kColumns);
++}
++
++// The buttons while a name is typed. Held down, those of the arrows and Square count again and again.
++void RenameButtonsLocked(u32 pressed, u32 held, u64 time) {
++    constexpr u32 kAgain = kUp | kRight | kDown | kLeft | kSquare;
++    u32 now = pressed;
++    if (pressed & kAgain) {
++        g_repeat_at = time + 400;
++    } else if ((held & kAgain) && time >= g_repeat_at) {
++        now |= held & kAgain;
++        g_repeat_at = time + 90;
++    }
++    if (const u32 direction = now & (kUp | kRight | kDown | kLeft)) MoveKeyLocked(direction);
++    if (now & kSquare) DeleteLetterLocked();
++    if (now & kCross) {
++        PressKeyLocked();
++    } else if (now & kStart) {
++        SaveNameLocked();
++    } else if (now & (kCircle | kBack)) {
++        g_renaming = false;
++    }
++}
++
+ // ---- How it looks ----
+ 
+ constexpr ImU32 kWhite = IM_COL32(240, 240, 244, 255), kGrey = IM_COL32(160, 160, 168, 255);
+@@ -349,6 +472,9 @@ public:
+         ImFont *title = nullptr, *text = nullptr, *button = nullptr;
+         if (!g_open || !LauncherFonts(title, text, button)) return;
+         SongInfo song;
++        std::string name_typed;
++        bool renaming = false, capital = false, not_renamed = false;
++        int key_row = 0, key_column = 0;
+         bool marked = false, not_saved = false;
+         size_t marks = 0;
+         {
+@@ -361,6 +487,12 @@ public:
+             marked = IsMarkedLocked(song.id);
+             marks = g_marks.size();
+             not_saved = g_not_saved;
++            renaming = g_renaming;
++            name_typed = g_name;
++            capital = g_capital;
++            not_renamed = g_not_renamed;
++            key_row = g_key_row;
++            key_column = g_key_column;
+         }
+         const ImGuiViewport* viewport = ImGui::GetMainViewport();
+         ImDrawList* draw = ImGui::GetForegroundDrawList();
+@@ -379,6 +511,71 @@ public:
+             draw->AddText(font, points * k, ImVec2(x, y), color, words.c_str());
+         };
+ 
++        // The buttons at the foot.
++        const float buttons = b.y - pad - 62.0f * k;
++        const float h = 62.0f * k, radius = 13.0f * k;
++        const auto pill = [&](float to_x, const char* letter, ImU32 letter_color, const std::string& label, ImU32 fill,
++                              ImU32 label_color) {
++            const float label_w = Width(button, 23.0f * k, label);
++            const float w = label_w + radius * 2.0f + 62.0f * k;
++            const ImVec2 from(to_x - w, buttons), to(to_x, buttons + h);
++            draw->AddRectFilled(from, to, fill, 14.0f * k);
++            draw->AddRect(from, to, IM_COL32(255, 255, 255, 38), 14.0f * k, 0, 1.0f);
++            const ImVec2 at(from.x + 24.0f * k + radius, buttons + h * 0.5f);
++            draw->AddCircleFilled(at, radius, IM_COL32(58, 58, 64, 255), 32);
++            const ImVec2 letter_size = button->CalcTextSizeA(18.0f * k, FLT_MAX, 0.0f, letter);
++            draw->AddText(button, 18.0f * k, ImVec2(at.x - letter_size.x * 0.5f, at.y - letter_size.y * 0.52f), letter_color, letter);
++            draw->AddText(button, 23.0f * k, ImVec2(at.x + radius + 14.0f * k, buttons + h * 0.5f - 12.5f * k), label_color, label.c_str());
++            return from.x;
++        };
++        constexpr ImU32 kQuiet = IM_COL32(22, 22, 26, 255), kQuietText = IM_COL32(214, 214, 220, 255);
++
++        if (renaming) {
++            write(title, 34, a.x + pad, a.y + 26.0f * k, kWhite, "Rename song");
++            const ImVec2 field(a.x + pad, a.y + 84.0f * k), field_end(b.x - pad, a.y + 146.0f * k);
++            draw->AddRectFilled(field, field_end, IM_COL32(16, 16, 20, 255), 12.0f * k);
++            draw->AddRect(field, field_end, kOrange, 12.0f * k, 0, 2.0f * k);
++            // Its end, where it is typed, is always there.
++            const float room = field_end.x - field.x - 44.0f * k, width_typed = Width(button, 28.0f * k, name_typed);
++            const float from_x = field.x + 20.0f * k - std::max(0.0f, width_typed - room);
++            draw->PushClipRect(ImVec2(field.x + 14.0f * k, field.y), ImVec2(field_end.x - 10.0f * k, field_end.y), true);
++            write(button, 28, from_x, field.y + 15.0f * k, kWhite, name_typed);
++            if (GetTickCount64() / 500 % 2 == 0) {
++                const float cx = from_x + width_typed + 3.0f * k;
++                draw->AddRectFilled(ImVec2(cx, field.y + 15.0f * k), ImVec2(cx + 2.5f * k, field_end.y - 15.0f * k), kOrange);
++            }
++            draw->PopClipRect();
++            const std::string note = not_renamed ? "It could not be saved: renamed_songs.txt next to RB4.exe cannot be written."
++                                     : name_typed.empty() ? "Saved without a name, it gets its own one back: " + song.own_title
++                                                          : "You can also type on the keyboard. Only the name shown in the game changes.";
++            write(text, 21, a.x + pad, a.y + 158.0f * k, not_renamed ? kRed : kGrey, Fit(text, 21.0f * k, note, inner));
++
++            const float grid = a.y + 200.0f * k, cell = inner / float(kColumns), row_h = 60.0f * k, gap = 4.0f * k;
++            const auto key = [&](int row, int column, int columns, const std::string& label, bool on, bool lit) {
++                const ImVec2 from(a.x + pad + cell * float(column) + gap, grid + row_h * float(row) + gap);
++                const ImVec2 to(from.x + cell * float(columns) - gap * 2.0f, from.y + row_h - gap * 2.0f);
++                draw->AddRectFilled(from, to, on ? kOrange : lit ? IM_COL32(92, 70, 40, 255) : IM_COL32(46, 46, 52, 255), 10.0f * k);
++                const float points = columns > 1 ? 22.0f : 26.0f;
++                write(button, points, (from.x + to.x - Width(button, points * k, label)) * 0.5f,
++                      (from.y + to.y) * 0.5f - points * 0.56f * k, on ? kDark : kWhite, label);
++            };
++            for (int r = 0; r < kLetterRows; ++r) {
++                for (int c = 0; c < int(kColumns); ++c) {
++                    char letter = kLetters[r][c];
++                    if (capital && letter >= 'a' && letter <= 'z') letter = char(letter - 32);
++                    key(r, c, 1, std::string(1, letter), r == key_row && c == key_column, false);
++                }
++            }
++            for (int w = 0; w < int(std::size(kWords)); ++w) {
++                key(kLetterRows, w * 2, 2, kWords[w], key_row == kLetterRows && key_column / 2 == w, w == 0 && capital);
++            }
++            float x = pill(b.x - pad, "A", kGreen, "Type", kQuiet, kQuietText) - 14.0f * k;
++            x = pill(x, "X", IM_COL32(80, 150, 240, 255), "Delete", kQuiet, kQuietText) - 14.0f * k;
++            pill(x, "B", kRed, "Cancel", kQuiet, kQuietText);
++            write(text, 21, a.x + pad, buttons + 19.0f * k, kGrey, "Start or Enter: save");
++            return;
++        }
++
+         // The title and the artist.
+         const std::string name = !song.read ? "..." : song.found ? song.title : "This song's data was not found";
+         write(title, 46, a.x + pad, a.y + 32.0f * k, kWhite, Fit(title, 46.0f * k, name, inner));
+@@ -440,7 +637,6 @@ public:
+         }
+ 
+         // Where it is, and what marking it does.
+-        const float buttons = b.y - pad - 62.0f * k;
+         float fy = buttons - 104.0f * k;
+         draw->AddLine(ImVec2(a.x + pad, fy - 14.0f * k), ImVec2(b.x - pad, fy - 14.0f * k), IM_COL32(255, 255, 255, 30), 1.0f);
+         if (!song.pack.empty()) {
+@@ -465,28 +661,14 @@ public:
+         }
+         write(text, 21, a.x + pad, fy, color, Fit(text, 21.0f * k, note, inner));
+ 
+-        // The buttons: Close (B), and Mark or Keep (A).
+-        const float h = 62.0f * k, radius = 13.0f * k;
+-        const auto pill = [&](float to_x, const char* letter, ImU32 letter_color, const std::string& label, ImU32 fill,
+-                              ImU32 label_color) {
+-            const float label_w = Width(button, 23.0f * k, label);
+-            const float w = label_w + radius * 2.0f + 62.0f * k;
+-            const ImVec2 from(to_x - w, buttons), to(to_x, buttons + h);
+-            draw->AddRectFilled(from, to, fill, 14.0f * k);
+-            draw->AddRect(from, to, IM_COL32(255, 255, 255, 38), 14.0f * k, 0, 1.0f);
+-            const ImVec2 at(from.x + 24.0f * k + radius, buttons + h * 0.5f);
+-            draw->AddCircleFilled(at, radius, IM_COL32(58, 58, 64, 255), 32);
+-            const ImVec2 letter_size = button->CalcTextSizeA(18.0f * k, FLT_MAX, 0.0f, letter);
+-            draw->AddText(button, 18.0f * k, ImVec2(at.x - letter_size.x * 0.5f, at.y - letter_size.y * 0.52f), letter_color, letter);
+-            draw->AddText(button, 23.0f * k, ImVec2(at.x + radius + 14.0f * k, buttons + h * 0.5f - 12.5f * k), label_color, label.c_str());
+-            return from.x;
+-        };
++        // Close (B), Rename (Y), and Mark or Keep (A).
+         float x = b.x - pad;
+         if (can) {
+             x = pill(x, "A", kGreen, marked ? "Keep this song" : "Mark for deletion", marked ? IM_COL32(22, 22, 26, 255) : kOrange,
+                      marked ? IM_COL32(214, 214, 220, 255) : kDark) - 18.0f * k;
+         }
+-        pill(x, "B", kRed, "Close", IM_COL32(22, 22, 26, 255), IM_COL32(214, 214, 220, 255));
++        if (song.found && CanRenameSongs()) x = pill(x, "Y", IM_COL32(240, 200, 60, 255), "Rename", kQuiet, kQuietText) - 18.0f * k;
++        pill(x, "B", kRed, "Close", kQuiet, kQuietText);
+         if (marks > 0) {
+             std::snprintf(words, sizeof(words), "Marked songs: %zu", marks);
+             write(text, 21, a.x + pad, buttons + 19.0f * k, kGrey, words);
+@@ -515,16 +697,23 @@ void SongMenuFilter(s32 handle, PadData* data) {
+     previous = now;
+     hidden &= now;
+     const u64 time = GetTickCount64();
+-    if (!(pressed & (kBack | kCross | kCircle)) || time - g_pressed_at < kBetween) pressed = 0;
+-    if (pressed) g_pressed_at = time;
++    if (!g_renaming) {
++        if (!(pressed & (kBack | kCross | kCircle | kTriangle)) || time - g_pressed_at < kBetween) pressed = 0;
++        if (pressed) g_pressed_at = time;
++    }
+ 
+     if (g_open && !LibraryUp()) {
+         CloseLocked();
++    } else if (g_open && g_renaming) {
++        if (now || pressed) RenameButtonsLocked(pressed, now, time);
++        g_pressed_at = time;
+     } else if (g_open) {
+         if (pressed & kCross) {
+             ToggleMarkLocked();
+         } else if (pressed & (kCircle | kBack)) {
+             CloseLocked();
++        } else if (pressed & kTriangle) {
++            BeginRenameLocked();
+         }
+     } else if ((pressed & kBack) && LibraryUp() && g_focus != 0) {
+         OpenLocked(g_focus);
+@@ -538,6 +727,25 @@ void SongMenuFilter(s32 handle, PadData* data) {
+     }
+ }
+ 
++int SongMenuState() {
++    return !g_open ? 0 : g_renaming ? 2 : 1;
++}
++
++// What the PC's keyboard writes, a key at a time, or what is pasted.
++void SongMenuType(const std::string& text) {
++    std::lock_guard lock(g_mutex);
++    if (!g_open || !g_renaming) return;
++    if (text == "\n") {
++        SaveNameLocked();
++    } else if (text == "\x1b") {
++        g_renaming = false;
++    } else if (text == "\b") {
++        DeleteLetterLocked();
++    } else {
++        TypeLocked(text);
++    }
++}
++
+ void RegisterSongMenu() {
+     ImGui::Layer::AddLayer(&g_layer);
+ }
+diff --git a/src/rb4native/host/song_names.cpp b/src/rb4native/host/song_names.cpp
+new file mode 100644
+index 0000000..a8c9754
+--- /dev/null
++++ b/src/rb4native/host/song_names.cpp
+@@ -0,0 +1,144 @@
++// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++// Songs by another name, given in the song menu (song_menu.cpp): of two with one title, say, which game each is from.
++//
++// A song's data (its .songdta_ps4, without the first 4 bytes) has its number at +0 and its title at +0x20. The game asks
++// f28d20 for the title wherever it shows, sorts or searches by it; those calls come here first and get the new name. The
++// data stays as it was, and so do the song's files and what the game keeps of them with the saves.
++//
++// renamed_songs.txt next to RB4.exe, in UTF-8: "number<TAB>name<TAB>its own title" a line.
++
++#include <atomic>
++#include <cstdlib>
++#include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <iterator>
++#include <map>
++#include <mutex>
++#include <string>
++#include <vector>
++
++#include <windows.h>
++
++#include "rb4native/host/log.h"
++#include "rb4native/host/options.h"
++#include "rb4native/host/redirect.h"
++#include "rb4native/host/sysv.h"
++
++namespace rb4 {
++namespace {
++
++constexpr u64 kTitle = 0xF28D20;
++constexpr size_t kTitleAt = 0x20, kMostBytes = 255;
++constexpr u64 kCalls[] = {0x94E80E, 0x9706C2, 0x97073E, 0x97FDE8, 0x984163, 0x9E9179, 0x9E91A1, 0x9E91C2, 0x9EB5E8, 0x9EB63B,
++                          0x9EB68C, 0xA06533, 0xA31960, 0xA31C53, 0xAF2A4A, 0xAF3D3B, 0xC5D028, 0xC73154, 0xCA5B1F, 0xCA5B2A,
++                          0xCA5DA6, 0xCA5DB1, 0xCA7255, 0xCCAC4B, 0xD5F331, 0xDB4D52, 0xDD4F48, 0xDEC86C, 0xECBF2D};
++constexpr u64 kJumps[] = {0x965AD0, 0x965B11, 0x965B58};  // a function's last call
++
++struct Renamed {
++    std::string name, title;
++};
++using Names = std::map<s32, Renamed>;
++std::mutex g_mutex;                         // who changes them
++std::atomic<const Names*> g_names{nullptr};  // never freed: the game can still have a name's address
++
++std::string Line(std::string text) {
++    for (char& c : text) {
++        if (c == '\t' || c == '\r' || c == '\n') c = ' ';
++    }
++    return text;
++}
++
++SYSV const char* Title(const u8* song) {
++    const Names* const names = g_names.load(std::memory_order_acquire);
++    if (names && song) {
++        s32 id = 0;
++        std::memcpy(&id, song, 4);
++        if (const auto it = names->find(id); it != names->end()) return it->second.name.c_str();
++    }
++    return reinterpret_cast<const char*>(song) + kTitleAt;
++}
++
++std::filesystem::path NamesFile() {
++    return ExeFolder() / "renamed_songs.txt";
++}
++
++Names ReadNames() {
++    Names names;
++    std::ifstream in(NamesFile(), std::ios::binary);
++    for (std::string line; std::getline(in, line);) {
++        if (!line.empty() && line.back() == '\r') line.pop_back();
++        const size_t name = line.find('\t');
++        if (name == std::string::npos) continue;
++        const size_t title = std::min(line.find('\t', name + 1), line.size());
++        const s32 id = std::atoi(line.c_str());
++        Renamed song{line.substr(name + 1, title - name - 1), title < line.size() ? line.substr(title + 1) : std::string()};
++        if (id != 0 && !song.name.empty() && song.name.size() <= kMostBytes) names[id] = std::move(song);
++    }
++    return names;
++}
++
++bool WriteNames(const Names& names) {
++    const std::filesystem::path file = NamesFile();
++    std::error_code ec;
++    if (names.empty()) {
++        std::filesystem::remove(file, ec);
++        return !ec;
++    }
++    std::filesystem::path part = file;
++    part += ".part";
++    {
++        std::ofstream out(part, std::ios::binary | std::ios::trunc);
++        for (const auto& [id, song] : names) out << id << '\t' << song.name << '\t' << song.title << '\n';
++        if (!out.flush()) return false;
++    }
++    std::filesystem::rename(part, file, ec);
++    return !ec;
++}
++
++}  // namespace
++
++// The name the player gave a song, or nothing.
++std::string NewNameOfSong(s32 id) {
++    const Names* const names = g_names.load(std::memory_order_acquire);
++    if (!names) return {};
++    const auto it = names->find(id);
++    return it != names->end() ? it->second.name : std::string();
++}
++
++// Gives it, or with nothing, or its own title, takes it back. False when it could not be written: it is as before then.
++bool RenameSong(s32 id, const std::string& name, const std::string& title) {
++    std::lock_guard lock(g_mutex);
++    const Names* const now = g_names.load(std::memory_order_acquire);
++    auto* const names = new Names(now ? *now : Names());
++    if (name.empty() || name == title) {
++        names->erase(id);
++    } else {
++        (*names)[id] = {Line(name).substr(0, kMostBytes), Line(title)};
++    }
++    if (!WriteNames(*names)) {
++        delete names;
++        return false;
++    }
++    g_names.store(names, std::memory_order_release);
++    return true;
++}
++
++// Whether a name is shown anywhere: not with another version of the game.
++bool CanRenameSongs() {
++    return g_names.load(std::memory_order_acquire) != nullptr;
++}
++
++void PatchSongNames() {
++    std::vector<GameCall> calls;
++    for (const u64 at : kCalls) calls.push_back({at, kTitle, reinterpret_cast<void*>(&Title)});
++    for (const u64 at : kJumps) calls.push_back({at, kTitle, reinterpret_cast<void*>(&Title), 0xE9});
++    if (!RedirectCalls("song names", calls)) return;
++    const auto* names = new Names(ReadNames());
++    g_names.store(names, std::memory_order_release);
++    if (!names->empty()) Log("song names: %zu songs have another name", names->size());
++}
++
++}  // namespace rb4
+-- 
+2.43.0
+

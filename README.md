@@ -186,6 +186,9 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   charter and difficulties, and to mark it for deletion. In the launcher, **DLC → Marked songs** moves the marked songs to
   a folder or to the Recycle Bin, and can take them back. Removed songs stay away, also when they are converted again. Your
   Clone Hero originals are not touched.
+- **Renaming songs:** in that menu, Y gives the song another name, on the letters shown or typed on the keyboard. **+ Source**
+  adds where it is from, to tell two songs with one title apart. The song list has the new name when it is opened again. The
+  song's files are not changed, and saved without a name it gets its own one back.
 - **Song search:** start typing in the song list and the search opens. Backspace deletes, and Enter finishes. Keys that
   play as a controller (Controls > Keyboard) only type once it is open.
 - **Stage Kit** (Settings → Stage Kit): lights in your room follow the song, as a Rock Band Stage Kit does: a WLED device, which
