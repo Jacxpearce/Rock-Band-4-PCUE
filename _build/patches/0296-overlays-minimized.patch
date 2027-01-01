@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xyberlix <xyberlix@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 20:11:21 +0100
+Subject: [PATCH] No crash when the window is minimized with an overlay on it
+
+A minimized window's size is 0, by which the overlays (lyrics, the online results, the quit question) lay out their
+text: ImGui stops the game at a font size of 0. They are not drawn then.
+---
+ src/imgui/renderer/imgui_core.cpp | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/src/imgui/renderer/imgui_core.cpp b/src/imgui/renderer/imgui_core.cpp
+index 281aa37..c939f7b 100644
+--- a/src/imgui/renderer/imgui_core.cpp
++++ b/src/imgui/renderer/imgui_core.cpp
+@@ -241,8 +241,11 @@ ImGuiID NewFrame(bool is_reusing_frame) {
+         ImGuiDockNodeFlags_NoTabBar;
+     ImGuiID dockId = DockSpaceOverViewport(0, GetMainViewport(), flags);
+ 
+-    for (auto* layer : layers) {
+-        layer->Draw();
++    // A minimized window has no size (Sdl::OnResize): text laid out by it would have none either, which stops the game.
++    if (const ImVec2 size = GetMainViewport()->Size; size.x >= 1.0f && size.y >= 1.0f) {
++        for (auto* layer : layers) {
++            layer->Draw();
++        }
+     }
+ 
+     return dockId;
+-- 
+2.43.0
+
