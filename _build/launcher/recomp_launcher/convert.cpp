@@ -1232,6 +1232,9 @@ void Conversion::RunForgeTool(fs::path forgetool, fs::path work, fs::path output
           if (const size_t fills = AddDrumFills(project / "notes.mid")) {
             Log("convert: %s: no drum fills to start Overdrive with: %d added", source.Label().c_str(), int(fills));
           }
+          if (DropPlaceholderVenue(project / "notes.mid")) {
+            Log("convert: %s: its light track was only a placeholder: one is made for it", source.Label().c_str());
+          }
           if (MakeCrashesGreen(project)) Log("convert: %s: its orange cymbals are green, not blue", source.Label().c_str());
         }
       }

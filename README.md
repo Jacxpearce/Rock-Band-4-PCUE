@@ -175,6 +175,8 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Convert customs:** Clone Hero songs, and Rock Band 3 and Rock Band 2 packages (`rb3con`, `rb2con`), become Rock Band 4
   songs, with character moods, camera cuts and lip-sync.
   Older Xbox 360 DLC that would not convert is rebuilt with Onyx first.
+- **Lights and camera cuts** are made for a converted song whose chart has none, or only a placeholder at its start.
+  Songs converted before get them when they are converted again.
 - **Your songs folder:** on the DLC tab, a tick box installs everything into the folder you chose (packages, Clone Hero
   songs, converted songs) instead of the game's `addcont`. **Remove folder** takes it out of the launcher; its files stay.
 - **Song sources:** the song list shows where each song comes from, such as Rock Band DLC by game, Rock Band Network,

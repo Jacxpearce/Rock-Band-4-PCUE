@@ -745,6 +745,30 @@ size_t AddDrumFills(const fs::path& project_midi) {
   return WriteAll(project_midi, out) ? added : 0;
 }
 
+bool DropPlaceholderVenue(const fs::path& project_midi) {
+  Bytes file = ReadAll(project_midi);
+  if (file.size() < 14) return false;
+  const uint32_t beat = uint32_t(file[12]) << 8 | file[13];
+  if (!beat || beat & 0x8000) return false;
+  const std::vector<MidiTrack> tracks = MidiTracks(file);
+  for (size_t i = 1; i < tracks.size(); ++i) {  // (the first has the tempos)
+    const MidiTrack& track = tracks[i];
+    if (!track.whole || track.name != "VENUE") continue;
+    // A real one goes on to the song's end; four measures is more than any template's.
+    const bool real = std::any_of(track.events.begin(), track.events.end(), [&](const MidiEvent& event) {
+      const bool end = event.data[0] == 0xFF && event.data[1] == 0x2F;
+      return !end && event.tick > uint64_t(beat) * 16;
+    });
+    if (real) return false;
+    const uint32_t count = (uint32_t(file[10]) << 8 | file[11]) - 1;
+    file[10] = uint8_t(count >> 8);
+    file[11] = uint8_t(count);
+    file.erase(file.begin() + ptrdiff_t(track.at), file.begin() + ptrdiff_t(track.at + track.size));
+    return WriteAll(project_midi, file);
+  }
+  return false;
+}
+
 FiveLaneSearch FindFiveLaneSongs(const fs::path& folder, const std::atomic<bool>& stop) {
   FiveLaneSearch search;
   for (const ConvertSource& source : FindConvertSources(folder)) {
