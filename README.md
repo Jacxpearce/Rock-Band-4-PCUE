@@ -182,6 +182,10 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **New songs:** sorted by song source, the song list starts with the songs you added last (up to 50), under "Newly
   Acquired". More than 50 added together go straight under their own source.
 - **Charter:** the chosen song shows who charted it, between the artist and your score.
+- **Song info and removing songs:** press Back (View, Select) on a song in the song list to see its album, year, length,
+  charter and difficulties, and to mark it for deletion. In the launcher, **DLC → Marked songs** moves the marked songs to
+  a folder or to the Recycle Bin, and can take them back. Removed songs stay away, also when they are converted again. Your
+  Clone Hero originals are not touched.
 - **Song search:** start typing in the song list and the search opens. Backspace deletes, and Enter finishes. Keys that
   play as a controller (Controls > Keyboard) only type once it is open.
 - **Stage Kit** (Settings → Stage Kit): lights in your room follow the song, as a Rock Band Stage Kit does: a WLED device, which

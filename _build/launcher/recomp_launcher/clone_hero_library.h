@@ -52,6 +52,8 @@ CloneHeroScan ScanCloneHero(const std::filesystem::path& exe_dir, bool remove_ot
 int CloneHeroSongsOutside(const std::filesystem::path& exe_dir, const std::filesystem::path& folder);
 // The songs made (the index): their add-on folders' names and the songs' paths, UTF-8.
 std::vector<std::pair<std::string, std::string>> CloneHeroMadeSongs(const std::filesystem::path& exe_dir);
+// The song made into that add-on (its folder's name) is made again at the next reading, if its add-on is not there.
+void ForgetCloneHeroSong(const std::filesystem::path& exe_dir, const std::string& addon);
 // Records what a conversion of the library made, and what failed (not tried again until it changes): while it runs too, as
 // a launcher closed or updated meanwhile would make them all again. `saved`: the numbers of the songs recorded already.
 void SaveCloneHeroIndex(const std::filesystem::path& exe_dir, const Conversion::Progress& made, std::set<size_t>& saved);

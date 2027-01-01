@@ -181,6 +181,8 @@ function(recomp_launcher_add target)
       "${dir}/character_mods.cpp"
       "${dir}/page_characters.cpp"
       "${dir}/clone_hero_library.cpp"
+      "${dir}/marked_songs.cpp"
+      "${dir}/page_marked_songs.cpp"
       "${dir}/expert_plus_charts.cpp"
       "${dir}/keys_chart.cpp"
       "${dir}/picture.cpp"

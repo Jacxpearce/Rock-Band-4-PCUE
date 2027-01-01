@@ -1,0 +1,896 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xyberlix <xyberlix@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 20:04:18 +0100
+Subject: [PATCH] Song list: Back shows what a song is, and marks it for
+ deletion
+
+Back (View, Select, the touchpad) on a song opens a menu over the song list: album, year, genre, length,
+source, charter, size and each part's difficulty. A marks the song for deletion or keeps it. Marked songs
+are lines of marked_songs.txt next to RB4.exe, which the launcher asks about (DLC > Marked songs): the game
+deletes nothing. The songs it took out of the game (removed_songs.txt) are left out of the songs that are
+there, also those of a pack the game knows already, and those installed or converted again.
+---
+ CMakeLists.txt                       |   1 +
+ src/rb4/native_materials_source.cpp  |   6 +
+ src/rb4/native_materials_source.h    |   3 +
+ src/rb4native/host/content_scan.cpp  |  65 +++-
+ src/rb4native/host/lib_pad.cpp       |   3 +
+ src/rb4native/host/quit_prompt.cpp   |  13 +
+ src/rb4native/host/runtime.cpp       |   2 +
+ src/rb4native/host/search_typing.cpp |  16 +
+ src/rb4native/host/song_menu.cpp     | 545 +++++++++++++++++++++++++++
+ src/rb4native/host/song_sources.cpp  |  26 ++
+ 10 files changed, 679 insertions(+), 1 deletion(-)
+ create mode 100644 src/rb4native/host/song_menu.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8b65389..9142f74 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1275,6 +1275,7 @@ set(RB4NATIVE_SOURCES
+     src/rb4native/host/play_options.h
+     src/rb4native/host/preview_mixer.cpp
+     src/rb4native/host/quit_prompt.cpp
++    src/rb4native/host/song_menu.cpp
+     src/rb4native/host/results_title.cpp
+     src/rb4native/host/redirect.h
+     src/rb4native/host/search_typing.cpp
+diff --git a/src/rb4/native_materials_source.cpp b/src/rb4/native_materials_source.cpp
+index ec46e18..066eec5 100644
+--- a/src/rb4/native_materials_source.cpp
++++ b/src/rb4/native_materials_source.cpp
+@@ -1073,6 +1073,12 @@ std::string ReadGameFile(const fs::path& assets, const std::string& path) {
+     return found == files.end() ? std::string{} : Read(found->second);
+ }
+ 
++std::vector<std::string> ReadArchiveFiles(const std::filesystem::path& assets, const std::string& suffix) {
++    std::vector<std::string> out;
++    for (const auto& [path, file] : ListArchive(assets, {suffix})) out.push_back(Read(file));
++    return out;
++}
++
+ std::unordered_map<u64, SourceProgram> IndexPrograms(const fs::path& assets,
+                                                      const std::vector<std::string>& filters) {
+     std::unordered_map<u64, SourceProgram> programs;
+diff --git a/src/rb4/native_materials_source.h b/src/rb4/native_materials_source.h
+index 1881321..821aa2d 100644
+--- a/src/rb4/native_materials_source.h
++++ b/src/rb4/native_materials_source.h
+@@ -63,6 +63,9 @@ std::unordered_map<u64, SourceProgram> IndexPrograms(const std::filesystem::path
+ std::unordered_map<u64, SourceProgram> IndexEnginePrograms(const std::filesystem::path& assets,
+                                                            const std::filesystem::path& headers);
+ 
++// What every file of the game's archives whose path ends with `suffix` holds.
++std::vector<std::string> ReadArchiveFiles(const std::filesystem::path& assets, const std::string& suffix);
++
+ // The program's SPIR-V, compiled against `headers` (the folder holding include\): for a pixel
+ // program, `clip` 1 is the variant reading the emulator's clip distances first; for a vertex program
+ // it is where its clip distances go (Common.hlsl's RB4_VS_CLIP_OUTPUT). Empty, with `error`, when
+diff --git a/src/rb4native/host/content_scan.cpp b/src/rb4native/host/content_scan.cpp
+index ac9c6fc..91ea3fa 100644
+--- a/src/rb4native/host/content_scan.cpp
++++ b/src/rb4native/host/content_scan.cpp
+@@ -9,17 +9,24 @@
+ // must have it done at once (3951b0) it calls Poll and ThreadCallPoll (259f90) in turn until it is; the same is done
+ // here in each frame, for a part of one.
+ //
+-// And its options' "Rebuild Song Cache", which lost songs (ForgetSongs, below).
++// And its options' "Rebuild Song Cache", which lost songs (ForgetSongs, below), and the songs the player took out of the
++// game in the launcher (LeaveRemovedOut, below).
+ 
+ #include <chrono>
+ #include <cstddef>
+ #include <cstring>
++#include <cstdlib>
++#include <exception>
++#include <fstream>
+ #include <iterator>
++#include <string>
++#include <unordered_set>
+ #include <utility>
+ 
+ #include <windows.h>
+ 
+ #include "rb4native/host/log.h"
++#include "rb4native/host/options.h"
+ #include "rb4native/host/redirect.h"
+ #include "rb4native/host/sysv.h"
+ 
+@@ -114,9 +121,65 @@ SYSV void ForgetSongs(u8* song_mgr) {
+     Log("song cache: rebuilt: %llu songs forgotten", static_cast<unsigned long long>(count));
+ }
+ 
++// The songs taken out of the game in the launcher (its DLC > Marked songs): a line each of removed_songs.txt next to
++// RB4.exe, its number first. What is in an add-on is read once and kept with the saves, so a song whose files went from a
++// pack would still be listed, and not play; and one installed or converted again would be back.
++//
++// When all add-ons are looked through, f2ec90 makes the songs that are there (the set at +0x38) from those found in them
++// (+0x70), and f31d60 empties the latter. In between, the removed ones are taken out, and the song is one the game knows but
++// does not have, as with an add-on that is not installed: no list, setlist or vote has it. Taken back, it is found again.
++constexpr u64 kFoundEmptied = 0xF31D60;
++constexpr u64 kFoundEmptiedCalls[] = {0xF2ED3E, 0xF2EE4F, 0xF2EEFE};  // f2ec90's two ends, and f2ee70's
++constexpr u64 kNextNode = 0x253100, kEraseNode = 0x2534A0, kFreeNode = 0x252D30;
++
++std::unordered_set<s32> RemovedSongs() {
++    std::unordered_set<s32> removed;
++    std::ifstream in(ExeFolder() / "removed_songs.txt", std::ios::binary);
++    for (std::string line; std::getline(in, line);) {
++        if (const s32 id = std::atoi(line.c_str())) removed.insert(id);
++    }
++    return removed;
++}
++
++void LeaveRemovedOut(u8* song_mgr) {
++    const std::unordered_set<s32> removed = RemovedSongs();
++    if (removed.empty()) return;
++    auto* there = reinterpret_cast<NumberSet*>(song_mgr + kSongsThere);
++    void* const end = &there->right;
++    size_t out = 0;
++    for (void* node = there->count ? there->left : end; node != end;) {
++        void* const next = Game<SYSV void*(void*)>(kNextNode)(node);
++        s32 number = 0;
++        std::memcpy(&number, static_cast<const u8*>(node) + 0x20, 4);
++        if (removed.contains(number)) {
++            Game<SYSV void(void*, void*)>(kEraseNode)(node, end);
++            Game<SYSV void(void*, void*, u64)>(kFreeNode)(song_mgr + kSongsThere + 0x30, node, 0x28);
++            --there->count;
++            ++out;
++        }
++        node = next;
++    }
++    Log("removed songs: %zu of %zu left out of the song list", out, removed.size());
++}
++
++SYSV void EmptyFound(u8* song_mgr) {
++    try {
++        LeaveRemovedOut(song_mgr);
++    } catch (const std::exception& e) {
++        Log("removed songs: %s", e.what());
++    }
++    Game<SYSV void(u8*)>(kFoundEmptied)(song_mgr);
++}
++
+ } // namespace
+ 
+ void PatchContentScan() {
++    GameCall founds[std::size(kFoundEmptiedCalls)];
++    for (size_t i = 0; i < std::size(kFoundEmptiedCalls); ++i) {
++        founds[i] = {kFoundEmptiedCalls[i], kFoundEmptied, reinterpret_cast<void*>(&EmptyFound)};
++    }
++    RedirectCalls("removed songs", founds);  // the log says when not
++
+     GameCall rebuilds[std::size(kRebuilds)];
+     for (size_t i = 0; i < std::size(kRebuilds); ++i) {
+         rebuilds[i] = {kRebuilds[i], kSongMgrForget, reinterpret_cast<void*>(&ForgetSongs)};
+diff --git a/src/rb4native/host/lib_pad.cpp b/src/rb4native/host/lib_pad.cpp
+index 32f8e6b..8174cfd 100644
+--- a/src/rb4native/host/lib_pad.cpp
++++ b/src/rb4native/host/lib_pad.cpp
+@@ -46,6 +46,7 @@
+ namespace rb4 {
+ 
+ void QuitPromptFilter(s32 handle, Libraries::Pad::OrbisPadData* data, s32 count);
++void SongMenuFilter(s32 handle, Libraries::Pad::OrbisPadData* data);  // song_menu.cpp
+ int MousePlayer();  // below
+ void OnlineShowFilter(s32 handle, Libraries::Pad::OrbisPadData* data);  // online_show.cpp
+ bool InMenus();  // quit_prompt.cpp: no song, or the song paused or over
+@@ -1045,6 +1046,7 @@ SYSV s32 scePadRead(s32 handle, OrbisPadData* data, s32 count) {
+     }
+     for (s32 i = 0; i < read; ++i) {  // each press seen
+         OnlineShowFilter(handle, &data[i]);
++        SongMenuFilter(handle, &data[i]);
+         QuitPromptFilter(handle, &data[i], 1);
+     }
+     return read;
+@@ -1064,6 +1066,7 @@ SYSV s32 scePadReadState(s32 handle, OrbisPadData* data) {
+         }
+     }
+     OnlineShowFilter(handle, data);
++    SongMenuFilter(handle, data);
+     QuitPromptFilter(handle, data, 1);
+     return 0;
+ }
+diff --git a/src/rb4native/host/quit_prompt.cpp b/src/rb4native/host/quit_prompt.cpp
+index fd31e9c..48359aa 100644
+--- a/src/rb4native/host/quit_prompt.cpp
++++ b/src/rb4native/host/quit_prompt.cpp
+@@ -364,6 +364,19 @@ ImFont* LauncherFont() {
+     return Or(g_button_font);
+ }
+ 
++// The launcher's fonts for a title, a text and a button (song_menu.cpp); false in the first frame, which loads them. In a
++// layer's Draw only.
++bool LauncherFonts(ImFont*& title, ImFont*& text, ImFont*& button) {
++    if (!g_fonts_tried) {
++        LoadFonts();
++        return false;
++    }
++    title = Or(g_title_font);
++    text = Or(g_text_font);
++    button = Or(g_button_font);
++    return true;
++}
++
+ void RegisterQuitPrompt() {
+     ImGui::Layer::AddLayer(&g_layer);
+ }
+diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
+index 3f2475f..b227392 100644
+--- a/src/rb4native/host/runtime.cpp
++++ b/src/rb4native/host/runtime.cpp
+@@ -57,6 +57,7 @@ void RegisterSaveData();
+ void RegisterTrophies();
+ void RegisterAudio();
+ void RegisterQuitPrompt();
++void RegisterSongMenu();  // song_menu.cpp
+ void RegisterOnlineShow();  // online_show.cpp
+ void RegisterPad();
+ void RegisterNetwork();
+@@ -75,6 +76,7 @@ void RegisterAllImports() {
+     RegisterTrophies();
+     RegisterAudio();
+     RegisterQuitPrompt();
++    RegisterSongMenu();
+     RegisterOnlineShow();
+     RegisterPad();
+     RegisterNetwork();
+diff --git a/src/rb4native/host/search_typing.cpp b/src/rb4native/host/search_typing.cpp
+index 11c8fb1..1675a03 100644
+--- a/src/rb4native/host/search_typing.cpp
++++ b/src/rb4native/host/search_typing.cpp
+@@ -44,6 +44,7 @@ namespace rb4 {
+ 
+ bool InSong();                         // quit_prompt.cpp
+ bool IsKeyboardButton(SDL_Scancode key);  // lib_pad.cpp: one of the keyboard's player's
++void SongMenuFocus(s32 song);             // song_menu.cpp
+ 
+ namespace {
+ 
+@@ -237,6 +238,20 @@ s64 SearchRow(const u8* library) {
+     return -1;
+ }
+ 
++// The number of the song whose row has the focus, as choosing it reads it (c9b8d4): 0 on any other row (column 3: 1 a
++// heading, 2 one of its own rows, such as the search's).
++s32 FocusedSong(const u8* library) {
++    u8* data = At<u8*>(library, 0x70);
++    void* list = At<void*>(library, 0x80);
++    if (!data || !list) return 0;
++    data += 0x110;
++    const s64 row = Game<SYSV s64(void*, bool)>(kFocusedRow)(list, true);
++    if (row < 0 || row >= Game<SYSV s64(void*)>(kRowCount)(data)) return 0;
++    auto* const cell = Game<SYSV const s32*(void*, s64, s32)>(kCell);
++    const s32 kind = *cell(data, row, 3);
++    return kind == 1 || kind == 2 ? 0 : *cell(data, row, 4);
++}
++
+ SYSV s64 ChosenRow(void* list, bool there) {
+     return g_row >= 0 ? g_row : Game<SYSV s64(void*, bool)>(kFocusedRow)(list, there);
+ }
+@@ -256,6 +271,7 @@ SYSV void LibraryPoll(u8* library) {
+     if (TakesButtons(library)) {
+         const bool searching = At<s32>(library, 0x4A8) == 2;
+         const bool letters = searching && At<s32>(library, 0x4AC) == 0;
++        if (!letters) SongMenuFocus(FocusedSong(library));
+         if (!Opening()) {
+             if (!letters && (searching || SearchRow(library) >= 0)) g_library_at = GetTickCount64();
+         } else if (searching) {
+diff --git a/src/rb4native/host/song_menu.cpp b/src/rb4native/host/song_menu.cpp
+new file mode 100644
+index 0000000..db1563e
+--- /dev/null
++++ b/src/rb4native/host/song_menu.cpp
+@@ -0,0 +1,545 @@
++// SPDX-FileCopyrightText: Copyright 2026 RB4Recomp
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++// Back (View, Select, the touchpad) on a song of the song list: what the song is, and whether it is marked for deletion.
++//
++// The game does nothing with that button there. The song is the one whose row has the focus (search_typing.cpp,
++// FocusedSong, in the library's poll); the button is taken from the pads before the game sees it (lib_pad.cpp), as all of
++// them are while this is open. What is shown is the song's own .songdta_ps4, in its add-on or, for one of the disc, in the
++// game's archives:
++//
++//   +0x04 its number   +0x0a origin (18)    +0x24 title (256)   +0x124 artist (256)   +0x224 album (256)
++//   +0x324 its place on the album (s16)     +0x328, +0x32c the album's year and the song's own
++//   +0x330 genre (64)  +0x370 length (ms, a float)   +0x374 guitar's, bass', vocals', drums' and band's rank (floats, 0: no
++//   such part)         +0x3a8 how many vocal parts
++//
++// Nothing is deleted here. A marked song is a line of marked_songs.txt next to RB4.exe, which the launcher shows and asks
++// about: "number<TAB>the folder of the song (songs\<name> in its add-on)<TAB>title<TAB>artist", in UTF-8.
++
++#include <algorithm>
++#include <array>
++#include <atomic>
++#include <cfloat>
++#include <cstdio>
++#include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <map>
++#include <mutex>
++#include <string>
++#include <thread>
++#include <utility>
++#include <vector>
++
++#include <imgui.h>
++#include <windows.h>
++
++#include "core/libraries/pad/pad.h"
++#include "imgui/imgui_layer.h"
++#include "rb4/native_materials_source.h"
++#include "rb4native/host/log.h"
++#include "rb4native/host/options.h"
++
++namespace rb4 {
++
++bool InSong();                                                                       // quit_prompt.cpp, these two
++bool LauncherFonts(ImFont*& title, ImFont*& text, ImFont*& button);
++std::string CharterOfSong(s32 id);                                                   // song_sources.cpp, these three
++std::filesystem::path SongDataFile(s32 id);
++std::string SourceNameOfSong(const std::string& origin, const std::string& short_name);
++
++namespace {
++
++namespace fs = std::filesystem;
++using PadData = Libraries::Pad::OrbisPadData;
++using PadButtons = Libraries::Pad::OrbisPadButtonDataOffset;
++
++constexpr u32 kCross = 0x4000, kCircle = 0x2000, kBack = 0x100000;
++constexpr u64 kFresh = 400;    // ms since the library last took buttons: it is not on screen any more
++constexpr u64 kBetween = 150;  // ms between two presses: a pad can be read by two of the game's functions
++
++struct SongInfo {
++    s32 id = 0;
++    bool read = false;     // the thread is done
++    bool found = false;    // its data is
++    bool disc = false;     // not in an add-on
++    std::string title, artist, album, genre, source, charter, pack;
++    int track = 0, year = 0, seconds = 0, songs_in_pack = 0, vocal_parts = 0;
++    std::array<float, 5> ranks{};  // guitar, bass, drums, vocals, band
++    fs::path folder;       // the song's, in its add-on
++    u64 bytes = 0;         // on the disk
++};
++
++struct Mark {
++    s32 id = 0;
++    std::string folder, title, artist;
++};
++
++std::atomic<s32> g_focus{0};       // the song with the focus
++std::atomic<u64> g_focus_at{0};    // when the library said so (GetTickCount64)
++std::atomic<bool> g_open{false};
++std::mutex g_mutex;
++SongInfo g_song;                   // the rest: g_mutex
++std::map<s32, u32> g_previous;     // each pad's buttons at its last read
++std::map<s32, u32> g_hidden;       // each pad's buttons kept from the game until they are let go
++u64 g_pressed_at = 0;
++std::vector<Mark> g_marks;
++bool g_marks_read = false;
++bool g_not_saved = false;          // the list could not be written: said in the menu
++
++std::string Utf8(const fs::path& path) {
++    const std::u8string text = path.u8string();
++    return {text.begin(), text.end()};
++}
++
++std::string Clean(std::string text) {
++    for (char& c : text) {
++        if (c == '\t' || c == '\r' || c == '\n') c = ' ';
++    }
++    return text;
++}
++
++// ---- The marked songs ----
++
++fs::path MarksFile() {
++    return ExeFolder() / "marked_songs.txt";
++}
++
++std::vector<Mark> ParseMarks(std::istream& in) {
++    std::vector<Mark> marks;
++    for (std::string line; std::getline(in, line);) {
++        if (!line.empty() && line.back() == '\r') line.pop_back();
++        std::array<std::string, 4> fields;
++        size_t at = 0;
++        for (std::string& field : fields) {
++            const size_t end = std::min(line.find('\t', at), line.size());
++            field = line.substr(at, end - at);
++            at = std::min(end + 1, line.size());
++        }
++        const s32 id = std::atoi(fields[0].c_str());
++        if (id != 0 && !fields[1].empty()) marks.push_back({id, fields[1], fields[2], fields[3]});
++    }
++    return marks;
++}
++
++// Read each time the menu opens: the launcher, or the player, can have changed it.
++void ReadMarksLocked() {
++    std::ifstream in(MarksFile(), std::ios::binary);
++    g_marks = ParseMarks(in);
++    g_marks_read = true;
++}
++
++bool IsMarkedLocked(s32 id) {
++    return std::ranges::any_of(g_marks, [id](const Mark& mark) { return mark.id == id; });
++}
++
++// All of it or nothing: written beside it first.
++bool WriteMarksLocked() {
++    const fs::path file = MarksFile();
++    fs::path part = file;
++    part += ".part";
++    std::error_code ec;
++    if (g_marks.empty()) {
++        fs::remove(file, ec);
++        return !ec;
++    }
++    {
++        std::ofstream out(part, std::ios::binary | std::ios::trunc);
++        for (const Mark& mark : g_marks) {
++            out << mark.id << '\t' << mark.folder << '\t' << mark.title << '\t' << mark.artist << '\n';
++        }
++        if (!out.flush()) return false;
++    }
++    fs::rename(part, file, ec);
++    return !ec;
++}
++
++void ToggleMarkLocked() {
++    if (!g_song.found || g_song.disc || g_song.folder.empty()) return;
++    const std::vector<Mark> before = g_marks;
++    const bool marked = IsMarkedLocked(g_song.id);
++    if (marked) {
++        std::erase_if(g_marks, [](const Mark& mark) { return mark.id == g_song.id; });
++    } else {
++        g_marks.push_back({g_song.id, Utf8(g_song.folder), Clean(g_song.title), Clean(g_song.artist)});
++    }
++    g_not_saved = !WriteMarksLocked();
++    if (g_not_saved) g_marks = before;
++    Log("song menu: %s %s%s", g_song.title.c_str(), marked ? "is kept" : "is marked for deletion",
++        g_not_saved ? ": marked_songs.txt could not be written" : "");
++}
++
++// ---- What a song is ----
++
++// "popdanceelectronic": the game's own words for its genres are in its texts; these are those that differ from the code.
++std::string GenreName(const std::string& code) {
++    static const std::map<std::string, std::string> kNames = {
++        {"classicrock", "Classic Rock"}, {"hiphoprap", "Hip-Hop/Rap"}, {"indierock", "Indie Rock"},
++        {"jrock", "J-Rock"}, {"numetal", "Nu-Metal"}, {"new_wave", "New Wave"},
++        {"popdanceelectronic", "Pop/Dance/Electronic"}, {"poprock", "Pop-Rock"}, {"reggaeska", "Reggae/Ska"},
++        {"rbsoulfunk", "R&B/Soul/Funk"}, {"southernrock", "Southern Rock"}, {"urban", "Urban"}};
++    if (const auto it = kNames.find(code); it != kNames.end()) return it->second;
++    std::string name = code;
++    bool start = true;
++    for (char& c : name) {
++        if (c == '_') c = ' ';
++        if (start && c >= 'a' && c <= 'z') c = char(c - 32);
++        start = c == ' ';
++    }
++    return name;
++}
++
++template <typename T>
++T At(const std::string& data, size_t at) {
++    T value{};
++    if (at + sizeof(T) <= data.size()) std::memcpy(&value, data.data() + at, sizeof(T));
++    return value;
++}
++
++std::string TextAt(const std::string& data, size_t at, size_t size) {
++    if (at >= data.size()) return {};
++    return std::string(data.data() + at, strnlen(data.data() + at, std::min(size, data.size() - at)));
++}
++
++constexpr size_t kLeastData = 0x3AC;
++
++void Parse(const std::string& data, const std::string& short_name, SongInfo& song) {
++    song.found = true;
++    song.title = TextAt(data, 0x24, 256);
++    song.artist = TextAt(data, 0x124, 256);
++    song.album = TextAt(data, 0x224, 256);
++    song.track = At<s16>(data, 0x324);
++    song.year = At<s32>(data, 0x32C);
++    if (song.year <= 0) song.year = At<s32>(data, 0x328);
++    song.genre = GenreName(TextAt(data, 0x330, 64));
++    song.seconds = int(std::clamp(At<float>(data, 0x370), 0.0f, 1e8f) / 1000.0f + 0.5f);
++    const float guitar = At<float>(data, 0x374), bass = At<float>(data, 0x378), vocals = At<float>(data, 0x37C),
++                drums = At<float>(data, 0x380), band = At<float>(data, 0x384);
++    song.ranks = {guitar, bass, drums, vocals, band};
++    song.vocal_parts = At<s32>(data, 0x3A8);
++    song.source = SourceNameOfSong(TextAt(data, 0x0A, 18), short_name);
++}
++
++// The disc's songs, read once.
++std::string DiscSong(s32 id) {
++    static std::mutex mutex;
++    static std::map<s32, std::string> songs;
++    static bool read = false;
++    std::lock_guard lock(mutex);
++    if (!std::exchange(read, true)) {
++        for (std::string& data : Rb4::NativeMaterials::ReadArchiveFiles(ExeFolder() / "assets", ".songdta_ps4")) {
++            if (data.size() >= kLeastData) songs[At<s32>(data, 4)] = std::move(data);
++        }
++        Log("song menu: %zu songs in the game's archives", songs.size());
++    }
++    const auto it = songs.find(id);
++    return it != songs.end() ? it->second : std::string();
++}
++
++SongInfo ReadSong(s32 id) {
++    SongInfo song;
++    song.id = id;
++    song.charter = CharterOfSong(id);
++    const fs::path file = SongDataFile(id);
++    std::error_code ec;
++    if (file.empty()) {
++        song.disc = true;
++        const std::string data = DiscSong(id);
++        if (!data.empty()) Parse(data, {}, song);
++    } else {
++        std::ifstream in(file, std::ios::binary);
++        const std::string data{std::istreambuf_iterator<char>(in), {}};
++        song.folder = file.parent_path();
++        if (data.size() >= kLeastData) Parse(data, Utf8(song.folder.filename()), song);
++        for (fs::directory_iterator it(song.folder, ec), end; !ec && it != end; it.increment(ec)) {
++            std::error_code inner;
++            if (const u64 size = it->file_size(inner); !inner) song.bytes += size;
++        }
++        const fs::path songs = song.folder.parent_path();
++        for (fs::directory_iterator it(songs, ec), end; !ec && it != end; it.increment(ec)) {
++            std::error_code inner;
++            song.songs_in_pack += it->is_directory(inner);
++        }
++        song.pack = Utf8(songs.parent_path().filename());
++    }
++    song.read = true;
++    return song;
++}
++
++// On a thread of its own: a slow disk does not stop the game.
++void OpenLocked(s32 id) {
++    g_song = {};
++    g_song.id = id;
++    g_not_saved = false;
++    ReadMarksLocked();
++    g_open = true;
++    std::thread([id] {
++        SongInfo song;
++        try {
++            song = ReadSong(id);
++        } catch (const std::exception& e) {
++            Log("song menu: song %d could not be read: %s", id, e.what());
++            song.id = id;
++            song.read = true;
++        }
++        std::lock_guard lock(g_mutex);
++        if (g_open && g_song.id == id) g_song = std::move(song);
++    }).detach();
++    Log("song menu: open for song %d", id);
++}
++
++// What is held stays with this until it is let go: Circle would leave the song list, Cross choose the song.
++void CloseLocked() {
++    g_open = false;
++    for (const auto& [pad, buttons] : g_previous) g_hidden[pad] |= buttons;
++}
++
++bool LibraryUp() {
++    return GetTickCount64() - g_focus_at < kFresh && !InSong();
++}
++
++// ---- How it looks ----
++
++constexpr ImU32 kWhite = IM_COL32(240, 240, 244, 255), kGrey = IM_COL32(160, 160, 168, 255);
++constexpr ImU32 kOrange = IM_COL32(255, 159, 46, 255), kRed = IM_COL32(232, 52, 58, 255);
++constexpr ImU32 kGreen = IM_COL32(92, 200, 70, 255), kDark = IM_COL32(28, 28, 32, 255);
++
++float Width(ImFont* font, float size, const std::string& text) {
++    return font->CalcTextSizeA(size, FLT_MAX, 0.0f, text.c_str()).x;
++}
++
++// As much of it as goes into `width`.
++std::string Fit(ImFont* font, float size, const std::string& text, float width) {
++    if (Width(font, size, text) <= width) return text;
++    std::string cut = text;
++    while (!cut.empty()) {
++        do cut.pop_back();
++        while (!cut.empty() && (u8(cut.back()) & 0xC0) == 0x80);
++        if (!cut.empty() && u8(cut.back()) >= 0xC0) cut.pop_back();  // a letter's first byte alone
++        if (Width(font, size, cut + "...") <= width) break;
++    }
++    return cut + "...";
++}
++
++// Rock Band's tiers, by a song's rank (0: no such part).
++struct Part {
++    const char* name;
++    std::array<float, 6> tiers;
++};
++constexpr std::array<Part, 5> kParts = {{{"Guitar", {139, 176, 221, 267, 333, 409}},
++                                         {"Bass", {135, 181, 228, 293, 364, 436}},
++                                         {"Drums", {124, 151, 178, 242, 345, 448}},
++                                         {"Vocals", {132, 175, 218, 279, 353, 427}},
++                                         {"Band", {163, 215, 243, 267, 292, 345}}}};
++constexpr const char* kTiers[] = {"Warmup", "Apprentice", "Solid", "Moderate", "Challenging", "Nightmare", "Impossible"};
++
++int TierOf(const Part& part, float rank) {
++    return rank <= 0.0f ? -1 : int(std::ranges::count_if(part.tiers, [rank](float from) { return rank >= from; }));
++}
++
++std::string SizeText(u64 bytes) {
++    char text[32];
++    std::snprintf(text, sizeof(text), "%.1f MB", double(bytes) / (1024.0 * 1024.0));
++    return text;
++}
++
++class SongMenuLayer final : public ImGui::Layer {
++public:
++    void Draw() override {
++        ImFont *title = nullptr, *text = nullptr, *button = nullptr;
++        if (!g_open || !LauncherFonts(title, text, button)) return;
++        SongInfo song;
++        bool marked = false, not_saved = false;
++        size_t marks = 0;
++        {
++            std::lock_guard lock(g_mutex);
++            if (!LibraryUp()) {  // the list went away under it
++                CloseLocked();
++                return;
++            }
++            song = g_song;
++            marked = IsMarkedLocked(song.id);
++            marks = g_marks.size();
++            not_saved = g_not_saved;
++        }
++        const ImGuiViewport* viewport = ImGui::GetMainViewport();
++        ImDrawList* draw = ImGui::GetForegroundDrawList();
++        const ImVec2 origin = viewport->Pos, size = viewport->Size;
++        const float k = std::min(size.y / 1080.0f, size.x / 1000.0f);  // laid out for 1080 lines
++        draw->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), IM_COL32(0, 0, 0, 150));
++
++        const float width = 920.0f * k, height = 690.0f * k, pad = 44.0f * k;
++        const ImVec2 a(origin.x + (size.x - width) * 0.5f, origin.y + (size.y - height) * 0.5f);
++        const ImVec2 b(a.x + width, a.y + height);
++        const float inner = width - pad * 2.0f;
++        draw->AddRectFilled(a, b, IM_COL32(28, 28, 32, 250), 24.0f * k);
++        draw->AddRect(a, b, marked ? IM_COL32(232, 52, 58, 200) : IM_COL32(255, 255, 255, 34), 24.0f * k, 0,
++                      (marked ? 3.0f : 1.0f) * k);
++        const auto write = [&](ImFont* font, float points, float x, float y, ImU32 color, const std::string& words) {
++            draw->AddText(font, points * k, ImVec2(x, y), color, words.c_str());
++        };
++
++        // The title and the artist.
++        const std::string name = !song.read ? "..." : song.found ? song.title : "This song's data was not found";
++        write(title, 46, a.x + pad, a.y + 32.0f * k, kWhite, Fit(title, 46.0f * k, name, inner));
++        write(text, 27, a.x + pad, a.y + 94.0f * k, kGrey, Fit(text, 27.0f * k, song.artist, inner));
++        const float line = a.y + 144.0f * k;
++        draw->AddLine(ImVec2(a.x + pad, line), ImVec2(b.x - pad, line), IM_COL32(255, 255, 255, 30), 1.0f);
++
++        // What is known of it, on the left.
++        const float top = line + 22.0f * k, step = 42.0f * k;
++        const float value_x = a.x + pad + 118.0f * k, left_w = 372.0f * k;
++        float y = top;
++        const auto row = [&](const char* label, const std::string& value) {
++            if (value.empty()) return;
++            write(text, 21, a.x + pad, y + 2.0f * k, kGrey, label);
++            write(button, 23, value_x, y, kWhite, Fit(button, 23.0f * k, value, left_w - 118.0f * k + 60.0f * k));
++            y += step;
++        };
++        char words[96];
++        if (song.found) {
++            if (song.track > 0 && song.track < 100 && !song.album.empty()) {  // a converted song can have any number
++                std::snprintf(words, sizeof(words), " (track %d)", song.track);
++                row("Album", song.album + words);
++            } else {
++                row("Album", song.album);
++            }
++            row("Year", song.year > 0 ? std::to_string(song.year) : std::string());
++            row("Genre", song.genre);
++            std::snprintf(words, sizeof(words), "%d:%02d", song.seconds / 60, song.seconds % 60);
++            row("Length", song.seconds > 0 ? words : "");
++            row("Source", song.source);
++            row("Charter", song.charter);
++            if (song.disc) {
++                row("Files", "On the game disc");
++            } else {
++                row("Size", SizeText(song.bytes));
++            }
++        }
++
++        // Its parts, on the right.
++        const float right = a.x + width - pad - 352.0f * k;
++        float py = top;
++        for (size_t i = 0; song.found && i < kParts.size(); ++i, py += step) {
++            const int tier = TierOf(kParts[i], song.ranks[i]);
++            write(text, 21, right, py + 2.0f * k, kGrey, kParts[i].name);
++            if (tier < 0) {
++                write(button, 23, right + 84.0f * k, py, kGrey, "No part");
++                continue;
++            }
++            for (int dot = 0; dot < 6; ++dot) {
++                const ImVec2 at(right + (95.0f + 20.0f * float(dot)) * k, py + 15.0f * k);
++                if (dot < tier) {
++                    draw->AddCircleFilled(at, 7.0f * k, tier == 6 ? kRed : kOrange, 20);
++                } else {
++                    draw->AddCircle(at, 6.5f * k, IM_COL32(255, 255, 255, 70), 20, 1.5f * k);
++                }
++            }
++            std::string tier_name = kTiers[tier];
++            write(button, 21, right + 222.0f * k, py + 1.0f * k, kWhite, tier_name);
++        }
++
++        // Where it is, and what marking it does.
++        const float buttons = b.y - pad - 62.0f * k;
++        float fy = buttons - 104.0f * k;
++        draw->AddLine(ImVec2(a.x + pad, fy - 14.0f * k), ImVec2(b.x - pad, fy - 14.0f * k), IM_COL32(255, 255, 255, 30), 1.0f);
++        if (!song.pack.empty()) {
++            std::string where = "In " + song.pack;
++            if (song.songs_in_pack > 1) where += ", with " + std::to_string(song.songs_in_pack - 1) + " more";
++            write(text, 21, a.x + pad, fy, kGrey, Fit(text, 21.0f * k, where, inner));
++        }
++        fy += 32.0f * k;
++        const bool can = song.found && !song.disc;
++        std::string note;
++        ImU32 color = kGrey;
++        if (not_saved) {
++            note = "It could not be marked: marked_songs.txt next to RB4.exe cannot be written.";
++            color = kRed;
++        } else if (marked) {
++            note = "Marked for deletion. Choose what happens to it in the launcher: DLC, Marked songs.";
++            color = kRed;
++        } else if (song.found && song.disc) {
++            note = "This song is part of the game itself and cannot be deleted.";
++        } else if (can) {
++            note = "Marking only puts it on a list. You decide in the launcher: DLC, Marked songs.";
++        }
++        write(text, 21, a.x + pad, fy, color, Fit(text, 21.0f * k, note, inner));
++
++        // The buttons: Close (B), and Mark or Keep (A).
++        const float h = 62.0f * k, radius = 13.0f * k;
++        const auto pill = [&](float to_x, const char* letter, ImU32 letter_color, const std::string& label, ImU32 fill,
++                              ImU32 label_color) {
++            const float label_w = Width(button, 23.0f * k, label);
++            const float w = label_w + radius * 2.0f + 62.0f * k;
++            const ImVec2 from(to_x - w, buttons), to(to_x, buttons + h);
++            draw->AddRectFilled(from, to, fill, 14.0f * k);
++            draw->AddRect(from, to, IM_COL32(255, 255, 255, 38), 14.0f * k, 0, 1.0f);
++            const ImVec2 at(from.x + 24.0f * k + radius, buttons + h * 0.5f);
++            draw->AddCircleFilled(at, radius, IM_COL32(58, 58, 64, 255), 32);
++            const ImVec2 letter_size = button->CalcTextSizeA(18.0f * k, FLT_MAX, 0.0f, letter);
++            draw->AddText(button, 18.0f * k, ImVec2(at.x - letter_size.x * 0.5f, at.y - letter_size.y * 0.52f), letter_color, letter);
++            draw->AddText(button, 23.0f * k, ImVec2(at.x + radius + 14.0f * k, buttons + h * 0.5f - 12.5f * k), label_color, label.c_str());
++            return from.x;
++        };
++        float x = b.x - pad;
++        if (can) {
++            x = pill(x, "A", kGreen, marked ? "Keep this song" : "Mark for deletion", marked ? IM_COL32(22, 22, 26, 255) : kOrange,
++                     marked ? IM_COL32(214, 214, 220, 255) : kDark) - 18.0f * k;
++        }
++        pill(x, "B", kRed, "Close", IM_COL32(22, 22, 26, 255), IM_COL32(214, 214, 220, 255));
++        if (marks > 0) {
++            std::snprintf(words, sizeof(words), "Marked songs: %zu", marks);
++            write(text, 21, a.x + pad, buttons + 19.0f * k, kGrey, words);
++        }
++    }
++    bool ShouldKeepDrawing() override { return g_open; }
++};
++
++SongMenuLayer g_layer;
++
++}  // namespace
++
++// The library's poll, in every frame it takes buttons: the song whose row has the focus, or 0.
++void SongMenuFocus(s32 song) {
++    g_focus = song;
++    g_focus_at = GetTickCount64();
++}
++
++// The buttons of a pad's latest read, before the game sees them (lib_pad.cpp).
++void SongMenuFilter(s32 handle, PadData* data) {
++    std::lock_guard lock(g_mutex);
++    const u32 now = static_cast<u32>(data->buttons);
++    u32& previous = g_previous[handle];
++    u32& hidden = g_hidden[handle];
++    u32 pressed = now & ~previous;
++    previous = now;
++    hidden &= now;
++    const u64 time = GetTickCount64();
++    if (!(pressed & (kBack | kCross | kCircle)) || time - g_pressed_at < kBetween) pressed = 0;
++    if (pressed) g_pressed_at = time;
++
++    if (g_open && !LibraryUp()) {
++        CloseLocked();
++    } else if (g_open) {
++        if (pressed & kCross) {
++            ToggleMarkLocked();
++        } else if (pressed & (kCircle | kBack)) {
++            CloseLocked();
++        }
++    } else if ((pressed & kBack) && LibraryUp() && g_focus != 0) {
++        OpenLocked(g_focus);
++    }
++    if (g_open) {
++        data->buttons = PadButtons{};
++        data->leftStick = data->rightStick = {128, 128};
++        data->analogButtons.l2 = data->analogButtons.r2 = 0;
++    } else {
++        data->buttons = static_cast<PadButtons>(now & ~hidden);
++    }
++}
++
++void RegisterSongMenu() {
++    ImGui::Layer::AddLayer(&g_layer);
++}
++
++}  // namespace rb4
+diff --git a/src/rb4native/host/song_sources.cpp b/src/rb4native/host/song_sources.cpp
+index b0cd1d5..01dc025 100644
+--- a/src/rb4native/host/song_sources.cpp
++++ b/src/rb4native/host/song_sources.cpp
+@@ -522,6 +522,7 @@ constexpr std::string_view kHarmonixSources[] = {"rb1",     "rb2",     "rb3",
+                                                  "rb3_dlc", "rb4_dlc", "lego",    "greenday", "rbvr"};
+ std::unordered_map<s32, std::string> g_charters;  // g_mutex
+ bool g_charters_known = false;
++std::unordered_map<s32, std::filesystem::path> g_song_files;  // g_mutex: each one's .songdta_ps4, by its number
+ 
+ // The song list sorts its sources by their numbers: those of every song of the add-ons, read before the game lists
+ // them (each .songdta_ps4's game_origin, 18 bytes at 10), numbered in their names' order. A source found later goes
+@@ -532,6 +533,7 @@ void Prescan(std::vector<std::filesystem::path> addons) {
+     namespace fs = std::filesystem;
+     std::set<std::string> sources;
+     std::unordered_map<s32, std::string> charters;
++    std::unordered_map<s32, fs::path> files;
+     std::vector<AddedSong> added;
+     for (const fs::path& addon : addons) {
+         std::error_code ec;
+@@ -554,6 +556,7 @@ void Prescan(std::vector<std::filesystem::path> addons) {
+                     added.push_back({id, short_name, std::string(data + 0x24, strnlen(data + 0x24, 0x100)),
+                                      size_t(&addon - addons.data()), FolderMade(song->path().c_str())});
+                 }
++                files.emplace(id, file->path());
+                 std::string& name = charters[id] = charter;
+                 if (origin.empty()) continue;
+                 if (KnownNumber(origin.c_str()) >= 0) {
+@@ -579,6 +582,7 @@ void Prescan(std::vector<std::filesystem::path> addons) {
+     std::sort(named.begin(), named.end());
+     std::lock_guard lock(g_mutex);
+     g_charters = std::move(charters);
++    g_song_files = std::move(files);
+     g_charters_known = true;
+     for (const auto& [key, source] : named) NumberOfSourceLocked(source);
+     Log("song sources: %zu sources in the add-ons, numbered by their names", named.size());
+@@ -598,6 +602,28 @@ std::string CharterOfSong(s32 id) {
+     return it != g_charters.end() ? it->second : std::string(kHarmonix);
+ }
+ 
++// A song's .songdta_ps4 in its add-on, by its number; empty for one of the disc, or before the add-ons are read.
++std::filesystem::path SongDataFile(s32 id) {
++    std::lock_guard lock(g_mutex);
++    const auto it = g_song_files.find(id);
++    return it != g_song_files.end() ? it->second : std::filesystem::path();
++}
++
++// The name of a song's source, as the song list shows it, by its game_origin and short name.
++std::string SourceNameOfSong(const std::string& origin, const std::string& short_name) {
++    static const std::map<std::string, std::string> kGames = {
++        {"rb1", "Rock Band"},          {"rb2", "Rock Band 2"},           {"rb3", "Rock Band 3"},
++        {"rb4", "Rock Band 4"},        {"lego", "LEGO Rock Band"},       {"greenday", "Green Day: Rock Band"},
++        {"rbvr", "Rock Band VR"},      {"rb1_dlc", "Rock Band DLC"},     {"rb2_dlc", "Rock Band 2 DLC"},
++        {"rb3_dlc", "Rock Band 3 DLC"}, {"rb4_dlc", "Rock Band 4 DLC"}};
++    std::string code = origin;
++    for (char& c : code) c = char(std::tolower(static_cast<unsigned char>(c)));
++    if (KnownNumber(code.c_str()) < 0) code = SourceOfSong(origin, short_name);
++    if (const auto named = g_names.find(code); named != g_names.end()) return named->second;
++    const auto game = kGames.find(code);
++    return game != kGames.end() ? game->second : NameOfCode(code);
++}
++
+ // The song library's loader: an origin's number (c6fa0a).
+ SYSV u32 SongSourceNumber(const char* origin) {
+     if (!origin || !*origin) return 0;
+-- 
+2.43.0
+

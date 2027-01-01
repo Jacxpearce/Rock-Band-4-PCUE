@@ -514,6 +514,41 @@ struct Texts {
   const char* dlc_remove_folder;        // the folder forgotten, its songs left where they are
   const char* dlc_remove_folder_title;
   const char* dlc_remove_folder_text;   // %s: the folder
+  // DLC > Marked songs (page_marked_songs.cpp).
+  const char* marked_title;
+  const char* marked_intro;
+  const char* marked_folder;
+  const char* marked_folder_refused;
+  const char* marked_empty;
+  const char* marked_removed;
+  const char* marked_was_moved;
+  const char* marked_was_deleted;
+  const char* marked_move;
+  const char* marked_move_one;
+  const char* marked_delete;
+  const char* marked_delete_one;
+  const char* marked_keep;
+  const char* marked_list_failed;
+  const char* marked_move_text;
+  const char* marked_move_action;
+  const char* marked_delete_text;
+  const char* marked_delete_action;
+  const char* marked_back_title;
+  const char* marked_back_text;
+  const char* marked_back_deleted_text;
+  const char* marked_back_action;
+  const char* marked_working;
+  const char* marked_done;
+  const char* marked_done_one;
+  const char* marked_failed;
+  const char* marked_game_runs;
+  const char* marked_wait;
+  const char* marked_row_goes;
+  const char* marked_row_kept;
+  const char* marked_row_moved;
+  const char* marked_row_deleted;
+  const char* marked_help;
+  const char* marked_clone_hero;
   const char* dlc_install_there;        // the box: what is installed and converted goes into that folder
   const char* dlc_in_folder;  // after a package's size
   // An extracted copy of a package of the DLC folder (launchers before 3.16) and removing them.

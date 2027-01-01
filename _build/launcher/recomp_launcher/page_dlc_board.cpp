@@ -95,6 +95,7 @@ void App::DlcSections(const ImRect& window) {
   // A PlayStation 4 game: its Clone Hero songs and its songs to convert, in the pages a module would have.
   sections.push_back({Page::kDlcImport, t_.clone_hero_title, Icon::kFolder});
   sections.push_back({Page::kDlcCustom, t_.dlc_card_convert, Icon::kSparkles});
+  sections.push_back({Page::kDlcMarked, t_.marked_title, Icon::kTrash});
 #else
   if (module_->HasPage(Page::kDlcImport)) sections.push_back({Page::kDlcImport, t_.gx_dlc_import, Icon::kDownload});
   if (module_->HasPage(Page::kDlcCustom)) sections.push_back({Page::kDlcCustom, t_.gx_dlc_custom, Icon::kSparkles});
@@ -167,6 +168,8 @@ void App::DlcBoard(const ImRect& window) {
     CloneHeroBoard(window);
   } else if (page_ == Page::kDlcCustom) {
     ConvertBoard(window);
+  } else if (page_ == Page::kDlcMarked) {
+    MarkedSongsBoard(window);
 #endif
   } else if (!module_->DrawBoard(page_, window)) {
     Navigate(Page::kDlc, false);

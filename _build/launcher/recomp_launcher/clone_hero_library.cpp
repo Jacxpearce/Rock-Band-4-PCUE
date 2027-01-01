@@ -357,6 +357,12 @@ std::vector<std::pair<std::string, std::string>> CloneHeroMadeSongs(const fs::pa
   return made;
 }
 
+void ForgetCloneHeroSong(const fs::path& exe_dir, const std::string& addon) {
+  Index index = LoadIndex(exe_dir);
+  if (addon.empty() || !FindAddOnAnywhere(exe_dir, PathOfUtf8(addon)).empty()) return;
+  if (std::erase_if(index, [&](const auto& song) { return song.second.folder == addon; })) SaveIndex(exe_dir, index);
+}
+
 void SaveCloneHeroIndex(const fs::path& exe_dir, const Conversion::Progress& made, std::set<size_t>& saved) {
   Index index = LoadIndex(exe_dir);
   const size_t before = saved.size();
