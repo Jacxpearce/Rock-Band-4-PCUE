@@ -313,7 +313,8 @@ bool App::Busy() const {
   return listen_bind_ >= 0 || pad_listen_ >= 0 || song_listen_ >= 0 || midi_listen_ >= 0 || midi_kit::Open() || whammy_cal_.step != WhammyCalibration::kOff ||
          FocusRequested() ||
          Animating() || BackdropBusy() || top_pill_moving_ ||
-         (focus_page_ && !installing_ && profile_dialog_ == ProfileDialog::kNone) || controls_focus_mapping_ ||
+         (focus_page_ && !installing_ && profile_dialog_ == ProfileDialog::kNone &&
+          !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) || controls_focus_mapping_ ||
          std::chrono::steady_clock::now() < notice_until_ || achievements_loading_.valid() ||
          std::chrono::steady_clock::now() < settings_moving_until_ ||
          profile_games_loading_.valid() ||
@@ -1151,8 +1152,9 @@ void App::FrameContents(ImVec2 size) {
   ImGuiContext& g = *GImGui;
   // Up from the page's top (nothing above in the page) reaches the header, at its current tab; down from the header
   // with nothing found goes back to the page's control. ImGui does not score the header's controls from the page's,
-  // nor the page's from the header's (sibling windows).
-  if (g.NavMoveScoringItems && g.NavMoveResultLocal.ID == 0 && g.NavMoveResultLocalVisible.ID == 0 &&
+  // nor the page's from the header's (sibling windows). Not under a popup: a move that finds nothing there stays in it.
+  const bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
+  if (!popup && g.NavMoveScoringItems && g.NavMoveResultLocal.ID == 0 && g.NavMoveResultLocalVisible.ID == 0 &&
       g.NavMoveResultOther.ID == 0) {
     bool in_header = std::find(header_items_.begin(), header_items_.end(), g.NavId) != header_items_.end();
     if (g.NavMoveDir == ImGuiDir_Up && !in_header && header_focus_) {
@@ -1166,7 +1168,6 @@ void App::FrameContents(ImVec2 size) {
   // The controller's shortcuts: LB/RB change the tab, Start plays, B goes back to Play (on Play it quits), Y on Play
   // opens Donate. Not while a list is open (B closes it) or a key is being assigned.
   static bool popup_was_open = false;
-  bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
   // The controller's buttons are ImGui's state, not events: one just assigned on the Gamepad page still looks
   // pressed. It does nothing until all are up.
   if (pad_release_wait_ && !AnyGamepadButtonDown()) {
@@ -1223,7 +1224,8 @@ void App::FrameContents(ImVec2 size) {
   // A page with nothing to focus (the Play page without the game's files) gives up after 30 frames: the request kept
   // the launcher busy, drawing at the display's rate (launcher 3.11.1).
   // Nor under a dialog, whose own control has it.
-  if (focus_page_ && profile_dialog_ == ProfileDialog::kNone && drawn == page_ && (page_focus_ || ++focus_page_wait_ > 30)) {
+  if (focus_page_ && !popup && profile_dialog_ == ProfileDialog::kNone && drawn == page_ &&
+      (page_focus_ || ++focus_page_wait_ > 30)) {
     if (page_focus_) {
       // Shown when a controller is connected or was used (the page opened with the mouse shows none).
       RequestFocus(page_focus_, gamepad_used_ || SDL_HasGamepad());

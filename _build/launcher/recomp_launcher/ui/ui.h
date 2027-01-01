@@ -218,7 +218,7 @@ void CaptureFirstItem();
 ImGuiID CapturedFirstItem();
 // Gives the controller's focus to an item when it is next registered (Item): in whatever window it is, from its own
 // rectangle, scrolled into view; `show` shows the focus outline (a move made with the controller or the keyboard,
-// which ImGui shows itself only for its own moves).
+// which ImGui shows itself only for its own moves). Nothing while a popup is open, except from and to what is in it.
 void RequestFocus(ImGuiID id, bool show = true);
 // A focus asked for and not given yet: the next frame gives it.
 bool FocusRequested();
