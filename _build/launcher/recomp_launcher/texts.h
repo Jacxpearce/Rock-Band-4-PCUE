@@ -549,6 +549,48 @@ struct Texts {
   const char* marked_row_deleted;
   const char* marked_help;
   const char* marked_clone_hero;
+  // DLC > Duplicate songs (page_duplicates.cpp).
+  const char* originals_delete;      // %d: the songs
+  const char* originals_delete_one;
+  const char* originals_text;        // %s: their names
+  const char* originals_more;        // %s: the names, %d: how many more
+  const char* originals_rest_one;
+  const char* originals_rest;        // %d: the songs without a known original
+  const char* originals_fact;
+  const char* dup_title;
+  const char* dup_intro;
+  const char* dup_scan;
+  const char* dup_scan_again;
+  const char* dup_scanning;     // %d: the songs read so far
+  const char* dup_not_scanned;
+  const char* dup_none;         // %d: the songs read
+  const char* dup_found;        // %d: the songs there more than once, %d: the songs read
+  const char* dup_guitar;
+  const char* dup_bass;
+  const char* dup_drums;
+  const char* dup_vocals;
+  const char* dup_no_parts;
+  const char* dup_charted_by;   // %s: who
+  const char* dup_no_charter;
+  const char* dup_charter;
+  const char* dup_unknown;
+  const char* dup_on_disc;
+  const char* dup_pack;
+  const char* dup_source;
+  const char* dup_album;
+  const char* dup_length;
+  const char* dup_size;
+  const char* dup_level;        // %d: 0 to 6
+  const char* dup_levels;       // the same, %d: how many voices
+  const char* dup_move_text;    // %s: the folder
+  const char* dup_delete_text;
+  const char* dup_all_one;
+  const char* dup_all;          // %d: the songs
+  const char* dup_row_goes;
+  const char* dup_row_stays;
+  const char* dup_row_disc;
+  const char* dup_same_number;
+  const char* dup_help;
   const char* dlc_install_there;        // the box: what is installed and converted goes into that folder
   const char* dlc_in_folder;  // after a package's size
   // An extracted copy of a package of the DLC folder (launchers before 3.16) and removing them.

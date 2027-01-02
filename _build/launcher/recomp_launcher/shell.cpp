@@ -100,6 +100,7 @@ Page App::TabOf(Page page) {
     case Page::kDlcCustomCharacters:
     case Page::kDlcCustomSongs:
     case Page::kDlcMarked:
+    case Page::kDlcDuplicates:
       return Page::kDlc;
     case Page::kProfiles:
     case Page::kProfile:
@@ -698,6 +699,7 @@ std::vector<App::Hint> App::PageHints() const {
     // A PlayStation 4 game's DLC sections (page_convert.cpp): Clone Hero's sources typed in place, the songs to convert.
     case Page::kDlcImport:
     case Page::kDlcMarked:
+    case Page::kDlcDuplicates:
       return {{HintKey::kUpDown, t_.hint_navigate}, {HintKey::kA, t_.hint_select}, {HintKey::kB, t_.hint_back}};
     case Page::kDlcCustom:
       if (convert_focus_kind_ == 1) {

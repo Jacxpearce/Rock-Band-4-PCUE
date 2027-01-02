@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <system_error>
@@ -43,7 +44,7 @@ std::vector<std::array<std::string, N>> ReadLines(const fs::path& file) {
       field = line.substr(at, end - at);
       at = std::min(end + 1, line.size());
     }
-    if (std::atoi(fields[0].c_str()) != 0 && !fields[1].empty()) lines.push_back(std::move(fields));
+    if (std::atoi(fields[0].c_str() + fields[0].starts_with('=')) != 0 && !fields[1].empty()) lines.push_back(std::move(fields));
   }
   return lines;
 }
@@ -71,7 +72,7 @@ fs::path RemovedFile(const fs::path& exe_dir) { return exe_dir / "removed_songs.
 bool WriteRemoved(const fs::path& exe_dir, const std::vector<RemovedSong>& songs) {
   std::string text;
   for (const RemovedSong& s : songs) {
-    text += std::to_string(s.id) + '\t' + s.from + '\t' + s.to + '\t' + s.title + '\t' + s.artist + '\n';
+    text += (s.hidden ? "" : "=") + std::to_string(s.id) + '\t' + s.from + '\t' + s.to + '\t' + s.title + '\t' + s.artist + '\n';
   }
   return WriteText(RemovedFile(exe_dir), text);
 }
@@ -190,7 +191,7 @@ fs::path MarkedSongsFile(const fs::path& exe_dir) { return exe_dir / "marked_son
 
 std::vector<MarkedSong> ReadMarkedSongs(const fs::path& exe_dir) {
   std::vector<MarkedSong> songs;
-  for (auto& f : ReadLines<4>(MarkedSongsFile(exe_dir))) songs.push_back({std::atoi(f[0].c_str()), f[1], f[2], f[3]});
+  for (auto& f : ReadLines<4>(MarkedSongsFile(exe_dir))) songs.push_back({std::atoi(f[0].c_str()), f[1], f[2], f[3], false});
   return songs;
 }
 
@@ -202,7 +203,10 @@ bool WriteMarkedSongs(const fs::path& exe_dir, const std::vector<MarkedSong>& so
 
 std::vector<RemovedSong> ReadRemovedSongs(const fs::path& exe_dir) {
   std::vector<RemovedSong> songs;
-  for (auto& f : ReadLines<5>(RemovedFile(exe_dir))) songs.push_back({std::atoi(f[0].c_str()), f[1], f[2], f[3], f[4]});
+  for (auto& f : ReadLines<5>(RemovedFile(exe_dir))) {
+    const bool hidden = !f[0].starts_with('=');
+    songs.push_back({std::atoi(f[0].c_str() + !hidden), f[1], f[2], f[3], f[4], hidden});
+  }
   return songs;
 }
 
@@ -223,14 +227,16 @@ bool SetRemovedSongsFolder(const fs::path& exe_dir, const fs::path& folder) {
   return WriteText(exe_dir / "removed_folder.txt", Utf8(folder) + '\n');
 }
 
-SongsMoved TakeSongsAway(const fs::path& exe_dir, const std::vector<MarkedSong>& songs, bool recycle, std::atomic<int>& progress) {
+SongsMoved TakeSongsAway(const fs::path& exe_dir, const std::vector<MarkedSong>& songs, bool recycle, std::atomic<int>& progress, bool originals) {
   SongsMoved result;
+  const Originals known(exe_dir);
   const fs::path removed_to = RemovedSongsFolder(exe_dir);
   for (const MarkedSong& song : songs) {
     std::error_code ec;
     const std::string label = Label(song.title, song.artist);
     const fs::path folder = PathOfUtf8(song.folder);
     std::string failed;
+    fs::path original;
     const bool there = fs::is_directory(folder, ec);
     const fs::path addon = there ? AddOnOf(exe_dir, folder) : fs::path();
     if (!there) {
@@ -239,6 +245,7 @@ SongsMoved TakeSongsAway(const fs::path& exe_dir, const std::vector<MarkedSong>&
       failed = "it is not in a folder of the game's add-ons";
     } else {
       const bool whole = SongsIn(addon) <= 1;
+      if (originals) original = known.Of(addon);  // while the add-on can still say it
       const fs::path from = whole ? addon : folder;
       fs::path to;
       if (!recycle) {
@@ -253,8 +260,8 @@ SongsMoved TakeSongsAway(const fs::path& exe_dir, const std::vector<MarkedSong>&
       // On the list before it goes: if the launcher ends in between, the song is only hidden, and can be taken back.
       std::vector<RemovedSong> removed = ReadRemovedSongs(exe_dir);
       const std::vector<RemovedSong> before = removed;
-      std::erase_if(removed, [&](const RemovedSong& r) { return r.id == song.id && r.to.empty(); });
-      removed.push_back({song.id, Utf8(from), Utf8(to), song.title, song.artist});
+      std::erase_if(removed, [&](const RemovedSong& r) { return r.id == song.id && r.to.empty() && r.from == Utf8(from); });
+      removed.push_back({song.id, Utf8(from), Utf8(to), song.title, song.artist, !song.another});
       if (!WriteRemoved(exe_dir, removed)) {
         failed = "removed_songs.txt could not be written";
       } else {
@@ -270,10 +277,17 @@ SongsMoved TakeSongsAway(const fs::path& exe_dir, const std::vector<MarkedSong>&
     if (failed.empty()) {
       ++result.done;
       std::vector<MarkedSong> marked = ReadMarkedSongs(exe_dir);
-      std::erase_if(marked, [&](const MarkedSong& m) { return m.id == song.id; });
+      std::erase_if(marked, [&](const MarkedSong& m) {
+        return m.id == song.id && (!song.another || IsInOrSame(PathOfUtf8(m.folder), folder));
+      });
       WriteMarkedSongs(exe_dir, marked);
     } else {
       result.failed.push_back(label + ": " + failed);
+    }
+    if (failed.empty() && !original.empty()) {
+      const bool gone = ToRecycleBin(original);
+      if (!gone) result.failed.push_back(label + ": it is out of the game, but its original could not be deleted: " + Utf8(original));
+      Log("marked songs: %s: its original %s%s", label.c_str(), Utf8(original).c_str(), gone ? ": to the Recycle Bin" : " could not be deleted");
     }
     Log("marked songs: %s: %s%s", label.c_str(), failed.empty() ? (recycle ? "to the Recycle Bin" : "moved") : "not moved: ", failed.c_str());
     ++progress;
@@ -306,7 +320,8 @@ SongsMoved TakeSongsBack(const fs::path& exe_dir, const std::vector<RemovedSong>
     }
     if (failed.empty()) {
       std::vector<RemovedSong> removed = ReadRemovedSongs(exe_dir);
-      std::erase_if(removed, [&](const RemovedSong& r) { return r.id == song.id && r.to == song.to; });
+      std::erase_if(removed, [&](const RemovedSong& r) { return r.id == song.id && r.to == song.to && r.from == song.from; });
+      for (RemovedSong& r : removed) r.hidden = r.hidden && r.id != song.id;  // this one is to be listed
       if (!WriteRemoved(exe_dir, removed)) failed = "removed_songs.txt could not be written";
       // A song made from the Clone Hero library: made again at its next reading, as its add-on is not there.
       if (song.to.empty()) ForgetCloneHeroSong(exe_dir, Utf8(from.filename()));
@@ -320,6 +335,32 @@ SongsMoved TakeSongsBack(const fs::path& exe_dir, const std::vector<RemovedSong>
     ++progress;
   }
   return result;
+}
+
+void AllowSongs(const fs::path& exe_dir, const fs::path& addon) {
+  std::vector<RemovedSong> removed = ReadRemovedSongs(exe_dir);
+  if (removed.empty()) return;
+  bool changed = false;
+  std::error_code ec;
+  for (fs::directory_iterator song(addon / "songs", ec), end; !ec && song != end; song.increment(ec)) {
+    std::error_code inner;
+    for (fs::directory_iterator file(song->path(), inner), last; !inner && file != last; file.increment(inner)) {
+      if (file->path().extension() != ".songdta_ps4") continue;
+      int32_t id = 0;  // (at 4)
+      std::ifstream in(file->path(), std::ios::binary);
+      if (!in.seekg(4) || !in.read(reinterpret_cast<char*>(&id), sizeof(id))) continue;
+      // A deleted one is here again. A moved one is still where it was moved to, and can be taken back.
+      if (std::erase_if(removed, [&](const RemovedSong& r) { return r.id == id && r.to.empty(); }) > 0) changed = true;
+      for (RemovedSong& r : removed) {
+        if (r.id != id || !r.hidden) continue;
+        r.hidden = false;
+        changed = true;
+      }
+    }
+  }
+  if (!changed) return;
+  const bool written = WriteRemoved(exe_dir, removed);
+  Log("marked songs: %s was taken out of the game before: %s", Utf8(addon.filename()).c_str(), written ? "listed again" : "removed_songs.txt could not be written");
 }
 
 }  // namespace launcher

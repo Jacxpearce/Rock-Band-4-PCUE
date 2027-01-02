@@ -58,6 +58,9 @@ std::shared_ptr<const Library> ReadLibrary(const std::filesystem::path& exe_dir,
                                            const std::function<std::string(const std::string&)>& source_name,
                                            const std::atomic<bool>& stop);
 
+// The title of an add-on, from its param.sfo, on one line; empty when it has none.
+std::string AddOnTitle(const std::filesystem::path& addon);
+
 // `text` as UTF-8: as it is when it is already, else read as Latin-1.
 std::string ValidUtf8(const std::string& text);
 

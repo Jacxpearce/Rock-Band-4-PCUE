@@ -184,11 +184,16 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Charter:** the chosen song shows who charted it, between the artist and your score.
 - **Song info and removing songs:** press Back (View, Select) on a song in the song list to see its album, year, length,
   charter and difficulties, and to mark it for deletion. In the launcher, **DLC → Marked songs** moves the marked songs to
-  a folder or to the Recycle Bin, and can take them back. Removed songs stay away, also when they are converted again. Your
-  Clone Hero originals are not touched.
+  a folder or to the Recycle Bin, and can take them back. Removed songs stay away, also when they are made from the Clone
+  Hero folder again, until you take them back or convert them on the Convert tab.
+- **Deleting the originals too:** your own Clone Hero songs and packages are not touched, unless you choose **Delete with
+  originals**. It is there when the launcher knows what a song was converted from, and everything goes to the Recycle Bin.
 - **Renaming songs:** in that menu, Y gives the song another name, on the letters shown or typed on the keyboard. **+ Source**
   adds where it is from, to tell two songs with one title apart. The song list has the new name when it is opened again. The
   song's files are not changed, and saved without a name it gets its own one back.
+- **Duplicate songs:** **DLC → Duplicate songs** in the launcher finds the songs you have more than once, versions such as
+  "(2x Drums)" too, and shows each copy's instruments, charter and song pack. The ones you check are moved or deleted as the
+  marked songs are, and taken back there.
 - **Song search:** start typing in the song list and the search opens. Backspace deletes, and Enter finishes. Keys that
   play as a controller (Controls > Keyboard) only type once it is open.
 - **Stage Kit** (Settings → Stage Kit): lights in your room follow the song, as a Rock Band Stage Kit does: a WLED device, which

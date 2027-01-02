@@ -320,7 +320,7 @@ bool App::Busy() const {
          hue_.Running() || game_running_ || (page_ == Page::kOnlineTab && settings_.o.online_play) || update_check_.valid() || updating || dlc_scan_.valid() || dlc_listing_.valid() ||
          dlc_freeing_.valid() || dlc_free_confirm_ || dlc_search_.valid() ||
          dlc_install_.Get().state == DlcInstall::State::kRunning || mic_meter_.stream || preparing_ ||
-         five_lane_search_.valid() || five_lane_change_.valid() || marked_work_.valid() ||
+         five_lane_search_.valid() || five_lane_change_.valid() || marked_work_.valid() || duplicates_scan_.valid() ||
          mod_packs_scan_.valid() || mod_pack_adding_.valid() ||
          mod_pack_preparation_.Get().state == ModPackPreparation::State::kRunning ||
          convert_scan_.valid() || conversion_.Get().state == Conversion::State::kRunning ||
@@ -363,6 +363,7 @@ std::string App::BusyReasons() const {
       "the mod packs");
   add(five_lane_search_.valid() || five_lane_change_.valid(), "the Guitar Hero drums");
   add(marked_work_.valid(), "the marked songs");
+  add(duplicates_scan_.valid(), "the search for duplicate songs");
   add(convert_scan_.valid() || conversion_.Get().state == Conversion::State::kRunning, "the Convert tab");
   for (const char* name : module_->BusyWith()) add(true, name);
   add(mic_meter_.stream != nullptr, "the microphone's meter");
@@ -752,7 +753,8 @@ const char* PageName(Page page) {
       "Settings: Stage Kit", "Settings: Updates", "Settings: Saves",
       "Profiles",       "Profile",       "Profile: a game",   "Profile: edit",
       "DLC: Import",    "DLC: a game",   "DLC: Custom",   "DLC: Custom characters", "DLC: Custom songs",
-      "Convert",        "Controls: Glyphs", "Mods: Characters", "Online", "DLC: Marked songs"};
+      "Convert",        "Controls: Glyphs", "Mods: Characters", "Online", "DLC: Marked songs",
+      "DLC: Duplicate songs"};
   static_assert(std::size(kNames) == size_t(Page::kCount));
   return page < Page::kCount ? kNames[int(page)] : "?";
 }
@@ -779,6 +781,8 @@ void App::WaitForTasks() {
   WaitLogged(five_lane_search_, "the search for Guitar Hero drums");
   WaitLogged(five_lane_change_, "the Guitar Hero drums' change");
   WaitLogged(marked_work_, "the marked songs");
+  duplicates_stop_ = true;
+  WaitLogged(duplicates_scan_, "the search for duplicate songs");
   WaitLogged(convert_scan_, "the Convert tab's search");
   WaitLogged(clone_hero_scan_, "the Clone Hero library's reading");
   expert_plus_charts_.Stop();
@@ -1080,6 +1084,7 @@ void App::FrameContents(ImVec2 size) {
     case Page::kDlcCustomCharacters:
     case Page::kDlcCustomSongs:
     case Page::kDlcMarked:
+    case Page::kDlcDuplicates:
       if (board) {
         BoardPage(size);
       } else {
@@ -1264,7 +1269,7 @@ void App::FrameContents(ImVec2 size) {
   if (result_ == Result::kPlay && marked_work_.valid()) {
     result_ = Result::kNone;
     Log("Play: not while the marked songs are moved");
-    Navigate(Page::kDlcMarked, false);
+    if (page_ != Page::kDlcDuplicates) Navigate(Page::kDlcMarked, false);
   }
   // Not while the characters are read or built: the game would read half-written files. Play waits (PollCharacters
   // starts it).

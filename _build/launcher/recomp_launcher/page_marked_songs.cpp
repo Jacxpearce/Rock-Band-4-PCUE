@@ -15,6 +15,7 @@
 #include <imgui_internal.h>
 
 #include "app.h"
+#include "clone_hero_library.h"
 #include "file_picker.h"
 #include "game.h"
 #include "launcher_log.h"
@@ -68,11 +69,44 @@ void App::BrowseRemovedFolder() {
       holder, window_, nullptr, false);
 }
 
+bool App::AddOnsBusy() const {
+  return game_running_ || dlc_listing_.valid() || dlc_scan_.valid() || clone_hero_scan_.valid() || duplicates_scan_.valid() ||
+         clone_hero_conversion_.Get().state == Conversion::State::kRunning ||
+         conversion_.Get().state == Conversion::State::kRunning || dlc_install_.Get().state == DlcInstall::State::kRunning;
+}
+
 void App::ReadMarked() {
   marked_songs_ = ReadMarkedSongs(exe_dir_);
   removed_songs_ = ReadRemovedSongs(exe_dir_);
   marked_folder_ = RemovedSongsFolder(exe_dir_);
   marked_read_at_ = std::chrono::steady_clock::now();
+  // Each song's original is looked for once: this is read every second.
+  std::map<std::string, std::string> known;
+  std::optional<Originals> originals;
+  for (const MarkedSong& song : marked_songs_) {
+    if (const auto it = marked_originals_.find(song.folder); it != marked_originals_.end()) {
+      known.insert(*it);
+      continue;
+    }
+    if (!originals) originals.emplace(exe_dir_);
+    const std::filesystem::path folder(std::u8string(song.folder.begin(), song.folder.end()));
+    known[song.folder] = Utf8Of(originals->Of(folder.parent_path().parent_path()));
+  }
+  marked_originals_ = std::move(known);
+}
+
+std::string App::OriginalsText(const std::vector<std::string>& originals, size_t songs) const {
+  std::string names;
+  const size_t shown = std::min<size_t>(originals.size(), 3);
+  for (size_t i = 0; i < shown; ++i) {
+    const std::string& path = originals[i];
+    names += (i ? ", " : "") + path.substr(path.find_last_of("/\\") + 1);
+  }
+  if (originals.size() > shown) names = Format(t_.originals_more, names.c_str(), int(originals.size() - shown));
+  std::string text = Format(t_.originals_text, names.c_str());
+  const size_t rest = songs - std::min(songs, originals.size());
+  if (rest > 0) text += " " + (rest == 1 ? std::string(t_.originals_rest_one) : Format(t_.originals_rest, int(rest)));
+  return text;
 }
 
 void App::PollMarkedSongs() {
@@ -92,6 +126,7 @@ void App::PollMarkedSongs() {
   }
   if (marked_work_.valid() && marked_work_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
     const SongsMoved moved = marked_work_.get();
+    marked_originals_.clear();
     marked_error_ = !moved.failed.empty();
     marked_notice_ = Format(moved.done == 1 ? t_.marked_done_one : t_.marked_done, moved.done);
     if (marked_error_) marked_notice_ += " " + Format(t_.marked_failed, int(moved.failed.size()));
@@ -99,6 +134,18 @@ void App::PollMarkedSongs() {
     ReadMarked();
     ListDlc();
     ReadDlcLibrary();
+    if (duplicates_known_) ScanDuplicates();  // what went, or came back
+  }
+  if (duplicates_scan_.valid() && duplicates_scan_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+    duplicates_ = duplicates_scan_.get();
+    duplicates_known_ = true;
+    std::set<std::string> there;
+    for (const DuplicateSong& song : duplicates_.songs) {
+      for (const SongCopy& copy : song.copies) {
+        if (duplicates_checked_.contains(copy.folder)) there.insert(copy.folder);
+      }
+    }
+    duplicates_checked_ = std::move(there);
   }
 }
 
@@ -114,7 +161,7 @@ void App::KeepMarkedSong(int id) {
 }
 
 // The others stay on the list: some can be moved, and then others deleted.
-void App::MoveMarkedSongs(bool recycle) {
+void App::MoveMarkedSongs(bool recycle, bool originals) {
   std::vector<MarkedSong> chosen;
   for (const MarkedSong& song : marked_songs_) {
     if (!marked_unchecked_.count(song.id)) chosen.push_back(song);
@@ -124,8 +171,8 @@ void App::MoveMarkedSongs(bool recycle) {
   if (chosen.empty()) return;
   marked_progress_ = 0;
   marked_total_ = int(chosen.size());
-  marked_work_ = std::async(std::launch::async, [this, exe_dir = exe_dir_, chosen, recycle] {
-    return TakeSongsAway(exe_dir, chosen, recycle, marked_progress_);
+  marked_work_ = std::async(std::launch::async, [this, exe_dir = exe_dir_, chosen, recycle, originals] {
+    return TakeSongsAway(exe_dir, chosen, recycle, marked_progress_, originals);
   });
 }
 
@@ -141,13 +188,15 @@ void App::MarkedSongsBoard(const ImRect& window) {
   // The game writes the list while it runs, and the files are small: read again every second.
   if (!working && std::chrono::steady_clock::now() - marked_read_at_ > std::chrono::seconds(1)) ReadMarked();
   // Not while the game plays, nor while the launcher itself reads or writes the add-ons.
-  const bool busy = game_running_ || dlc_listing_.valid() || dlc_scan_.valid() || clone_hero_scan_.valid() ||
-                    clone_hero_conversion_.Get().state == Conversion::State::kRunning ||
-                    conversion_.Get().state == Conversion::State::kRunning ||
-                    dlc_install_.Get().state == DlcInstall::State::kRunning;
+  const bool busy = AddOnsBusy();
   const bool can = !working && !busy;
   size_t checked = 0;
-  for (const MarkedSong& song : marked_songs_) checked += !marked_unchecked_.count(song.id);
+  std::vector<std::string> originals;  // the checked ones'
+  for (const MarkedSong& song : marked_songs_) {
+    if (marked_unchecked_.count(song.id)) continue;
+    ++checked;
+    if (const auto it = marked_originals_.find(song.folder); it != marked_originals_.end() && !it->second.empty()) originals.push_back(it->second);
+  }
 
   std::string& chosen = ps4_board_chosen_;
   ImGuiID chosen_id = 0;
@@ -348,6 +397,12 @@ void App::MarkedSongsBoard(const ImRect& window) {
         if (button("##marked_delete", spec, remove)) {
           AskConfirm(remove, t_.marked_delete_text, t_.marked_delete_action, [this] { MoveMarkedSongs(true); }, Icon::kTrash);
         }
+        if (!originals.empty()) {
+          const std::string both = checked == 1 ? std::string(t_.originals_delete_one) : Format(t_.originals_delete, int(checked));
+          if (button("##marked_originals", spec, both)) {
+            AskConfirm(both, OriginalsText(originals, checked), t_.marked_delete_action, [this] { MoveMarkedSongs(true, true); }, Icon::kTrash);
+          }
+        }
       }
       x += Px(6.0f);
       if (can) nav.push_back(foot);
@@ -379,7 +434,10 @@ void App::MarkedSongsBoard(const ImRect& window) {
     py = PanelHeading(inner, py, t_.marked_title, song.title,
                       marked_unchecked_.count(song.id) ? t_.marked_row_kept : t_.marked_row_goes);
     if (!song.artist.empty()) py += PanelFact(inner, py, t_.convert_artist, song.artist);
-    PanelFact(inner, py, t_.gx_dlc_file, song.folder, true);
+    py += PanelFact(inner, py, t_.gx_dlc_file, song.folder, true);
+    if (const auto it = marked_originals_.find(song.folder); it != marked_originals_.end() && !it->second.empty()) {
+      PanelFact(inner, py, t_.originals_fact, it->second, true);
+    }
   } else if (taken && at < removed_songs_.size()) {
     const RemovedSong& song = removed_songs_[at];
     py = PanelHeading(inner, py, t_.marked_removed, song.title, song.to.empty() ? t_.marked_row_deleted : t_.marked_row_moved);

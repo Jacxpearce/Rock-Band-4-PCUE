@@ -130,6 +130,13 @@ std::string ValidUtf8(const std::string& text) {
   return out;
 }
 
+std::string AddOnTitle(const fs::path& addon) {
+  std::string title = SfoTitle(addon / "sce_sys" / "param.sfo");
+  std::replace_if(title.begin(), title.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
+  title.erase(std::unique(title.begin(), title.end(), [](char x, char y) { return x == ' ' && y == ' '; }), title.end());
+  return title;
+}
+
 bool ParseSong(const std::string& record, const std::string& file_name, Song* song, std::string* source_code) {
   if (record.size() < kRecord) return false;
   song->title = TextAt(record, kTitle, 256);

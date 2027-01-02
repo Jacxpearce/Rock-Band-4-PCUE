@@ -25,6 +25,7 @@
 #endif
 
 #include "clone_hero_library.h"
+#include "marked_songs.h"
 #include "dlc.h"
 #include "expert_plus_charts.h"
 #include "keys_chart.h"
@@ -1344,6 +1345,7 @@ void Conversion::RunForgeTool(fs::path forgetool, fs::path work, fs::path output
       Log("convert: %s: %d with keys", source.Label().c_str(), keys);
     }
     WriteCharter(song, source.charter);
+    WriteOriginal(song, source);
     std::lock_guard install(install_mutex);  // one song at a time into the add-ons folder
     // Copied as <name>.part first, so that the DLC page never reads a song half written; a song converted again
     // replaces its earlier folder, wherever it was. Each song goes in its source's folder (addcont\CUSA02084\Hazbin
@@ -1387,6 +1389,7 @@ void Conversion::RunForgeTool(fs::path forgetool, fs::path work, fs::path output
     ++made;
     Log("convert: %s -> %s in %.1f s", source.Label().c_str(), name.c_str(),
         std::chrono::duration<double>(std::chrono::steady_clock::now() - song_start).count());
+    if (source.asked) AllowSongs(exe_dir, target);
     SetSong(i, SongState::kDone, name);
     if (rebuilt) {
       std::lock_guard lock(mutex_);
