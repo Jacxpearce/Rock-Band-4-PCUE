@@ -155,9 +155,9 @@ They are in the main menu too: Settings > **RB4PC Settings**.
 
 Songs played below 100% speed, with autoplay, in Drunk Mode, on bass with Two Guitars, or on KEYS don't save a score.
 
-## Online
+## Online (Experimental)
 
-Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingvegeta).
+Play with friends!
 
 1. Everyone opens Steam. You need to be Steam friends.
 2. Everyone turns on **Online** in the launcher.
@@ -270,8 +270,8 @@ and `launcher_*.log` (the launcher).
 
 **Contributors**
 
-- [Jazzverso](https://github.com/jazzverso): Log Analysis and testing
-- [shreddingvegeta](https://github.com/shreddingvegeta): online play (RB4PC Online), ultrawide support and the quad
+- [Jazzverso](https://github.com/jazzverso): Custom Rock Band 4 PC Unrivaled Edition Logos, Log Analysis and testing
+- [shreddingvegeta](https://github.com/shreddingvegeta): Online ground-work, ultrawide support and quad
   permute fix.
 - [Xyberlix](https://github.com/Xyberlix):
   - casual guitar timing, Expert+ drums, and drum notes that keep the combo with a real kit
@@ -412,7 +412,7 @@ This project was written with the help of Claude by Anthropic.
 
 ## License
 
-`RB4.exe` is built from shadPS4 and, like this project's patches to it, is under the GPL-2.0-or-later. The launcher is
+`RB4.exe` is built from shadPS4, this project adds patches to it. shadps4 is under the GPL-2.0-or-later. The launcher is
 under the MIT License. Third-party components keep their own licenses (`licenses\` in a release); Onyx, in `onyx\`, is
 under the GPL v3, its source linked in `onyx\SOURCE.txt`.
 
