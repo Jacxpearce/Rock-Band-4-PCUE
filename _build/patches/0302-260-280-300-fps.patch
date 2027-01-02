@@ -1,0 +1,42 @@
+From e4de40191918cfffeeb8eb65ee4624cc2b8c200d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 15:17:53 -0500
+Subject: [PATCH] rb4: 260, 280 and 300 pictures a second, for the game and for
+ the venue
+
+---
+ src/rb4native/host/stage.cpp                    | 3 ++-
+ src/video_core/renderer_vulkan/vk_swapchain.cpp | 3 ++-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/rb4native/host/stage.cpp b/src/rb4native/host/stage.cpp
+index 2d26085e..ad5f29a2 100644
+--- a/src/rb4native/host/stage.cpp
++++ b/src/rb4native/host/stage.cpp
+@@ -100,7 +100,8 @@ constexpr Venue kVenues[] = {
+ 
+ // 0: as the game does it, half of the frames. kUncapped: in every frame of the game's.
+ constexpr int kUncapped = 1000;
+-constexpr std::array<int, 13> kRates{0, 24, 30, 45, 60, 75, 90, 120, 144, 160, 165, 240, kUncapped};
++constexpr std::array<int, 16> kRates{0,   24,  30,  45,  60,  75,  90,  120,
++                                     144, 160, 165, 240, 260, 280, 300, kUncapped};
+ 
+ struct NamedFilter {
+     const char* name;
+diff --git a/src/video_core/renderer_vulkan/vk_swapchain.cpp b/src/video_core/renderer_vulkan/vk_swapchain.cpp
+index 6fdbbe76..8314a2c5 100644
+--- a/src/video_core/renderer_vulkan/vk_swapchain.cpp
++++ b/src/video_core/renderer_vulkan/vk_swapchain.cpp
+@@ -232,7 +232,8 @@ void Swapchain::SleepForLatency() {
+         return;
+     }
+     skipped = 0;
+-    const u64 longest = 1'000'000'000 / std::clamp<u64>(EmulatorSettings.GetVblankFrequency(), 60, 240);
++    const u64 rate = EmulatorSettings.GetVblankFrequency();
++    const u64 longest = 1'000'000'000 / (rate > 360 ? 240 : std::max<u64>(rate, 60)); // (above 360: uncapped)
+     ++latency_value;
+     if (device.latencySleepNV(swapchain, {.signalSemaphore = latency_semaphore, .value = latency_value}) ==
+         vk::Result::eSuccess) {
+-- 
+2.43.0
+

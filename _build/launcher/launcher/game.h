@@ -101,8 +101,9 @@ inline constexpr bool kShadowQuality = false;
 // times songs by their audio, so a higher rate only draws more often. 1000 (kUncappedFrameRate there): uncapped.
 inline constexpr const char* kFrameRateCvar = "rb4_frame_rate";
 inline constexpr bool kFrameRateIsBool = false;
-inline constexpr std::array<FrameRate, 9> kFrameRates{
-    {{60, 60}, {75, 75}, {90, 90}, {120, 120}, {144, 144}, {160, 160}, {165, 165}, {240, 240}, {1000, 0}}};
+inline constexpr std::array<FrameRate, 12> kFrameRates{
+    {{60, 60}, {75, 75}, {90, 90}, {120, 120}, {144, 144}, {160, 160}, {165, 165}, {240, 240}, {260, 260}, {280, 280},
+     {300, 300}, {1000, 0}}};
 inline constexpr int kFrameRateDefault = 60;
 
 // No MSAA switch and no ultrawide switch of the game's own.

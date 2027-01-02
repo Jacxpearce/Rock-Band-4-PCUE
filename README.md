@@ -10,7 +10,7 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.5.5**
+**Latest version: 1.5.6**
 
 [Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Made for PC](#made-for-pc) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
@@ -53,7 +53,7 @@ The game is drawn by this project's own renderer, not by PS4 graphics emulation.
 
 - **Render resolution** from 360p to 8K.
 - **Ultrawide and 16:10:** the game draws wider on 21:9 and 32:9, and taller on 16:10. No stretching and no bars.
-- **Frame rate** from 60 to 240 FPS, or uncapped. Songs are timed by their audio, so a higher rate only looks smoother.
+- **Frame rate** from 60 to 300 FPS, or uncapped. Songs are timed by their audio, so a higher rate only looks smoother.
 - **Ray tracing** (off by default): shadows from the stage lights, ambient occlusion, bounced light and reflections, each
   with its own switch. Turning ray tracing on needs a restart.
 - **NVIDIA Reflex** for less delay on GeForce cards.
