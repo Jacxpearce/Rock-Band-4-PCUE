@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 01 Jan 2027 23:01:09 -0600
+Subject: [PATCH] rb4native: Rock Shop: everything unlocked lists the clothes
+ and instruments that need an entitlement
+
+The setting made free what the shop lists, but the shop left out the clothes and instruments whose Sony entitlement
+(entitlement_locked_pieces.dta) the player lacks: the Rivals, Year of the Ox and art guitars, the zodiac bodysuits and
+more. They are listed too, and a character that wears them keeps them when it is loaded.
+---
+ src/rb4native/host/runtime.cpp | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
+index 376e0951..0b3b2cb5 100644
+--- a/src/rb4native/host/runtime.cpp
++++ b/src/rb4native/host/runtime.cpp
+@@ -923,6 +923,14 @@ void PrepareImage(const fs::path& game_folder) {
+         if (PatchCode(0xF63A40, {0x55, 0x48, 0x89, 0xE5}, {0xC3, 0x48, 0x89, 0xE5}, "track skins")) {
+             Log("rock shop: every track skin listed");
+         }
++        // The clothes and instruments too (entitlement_locked_pieces.dta). A character that is loaded gets the default
++        // in place of each locked piece whose entitlement the player lacks (0xFC7700): the check it asks (0x100D790,
++        // asked there only) says yes. Then the filter of the pieces' lists, as the skins' one, returns at once.
++        if (PatchCode(0x100D790, {0x48, 0x8B, 0x97, 0x08, 0x02, 0x00, 0x00}, {0xB0, 0x01, 0xC3, 0x90, 0x90, 0x90, 0x90},
++                      "locked pieces") &&
++            PatchCode(0x100D480, {0x55, 0x48, 0x89, 0xE5}, {0xC3, 0x48, 0x89, 0xE5}, "locked pieces")) {
++            Log("rock shop: every outfit piece and instrument listed");
++        }
+     }
+     for (const PlacedModule& p : g_image.modules) {
+         if (fs::path(p.module.path).filename() == "libfmod.prx") {
+-- 
+2.43.0
+
