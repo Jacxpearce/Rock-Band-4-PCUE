@@ -110,6 +110,8 @@ Up to **four players**, each with their own controller and instrument. Set them 
 
 - **Low latency audio** (Settings → General): the game takes your audio device for itself, so the sound comes sooner.
   Calibrate the audio again after changing it. **Output device** picks where it plays.
+- **Calibration in steps of 1 ms:** the audio and video numbers that you enter by hand on the game's calibration screen no
+  longer go in steps of 5.
 - **Surround sound:** 5.1 and 7.1 play when the device is set up as surround in Windows' sound settings, with low latency
   audio off.
 - **Stage Fireworks** (RB4PC Settings → Sound, or with the volumes in the Start menu): how loud the bangs on the stage are,
