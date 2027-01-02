@@ -36,6 +36,7 @@ struct ConvertSource {
   std::string charter;  // who charted it, as its song.ini or .sng says; may be empty
   // A PlayStation 4 game: this song's source code (ForgeTool's --origin), over the conversion's (SetOrigin).
   std::string origin;
+  bool asked = false;  // by the player, on the Convert tab: in the game again if it was deleted from it before
   // "Artist - Title", or the title alone.
   std::string Label() const { return artist.empty() ? title : artist + " - " + title; }
 };

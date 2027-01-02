@@ -57,6 +57,16 @@ ImGuiID g_first_item = 0;
 ImGuiID g_focus_request = 0;
 bool g_focus_request_show = false;
 int g_focus_request_frames = 0;  // frames since asked: a request whose item never shows is dropped
+
+// A popup is open and what is being drawn is not in it: the page under a dialog still runs, and must neither ask for
+// the controller's focus nor be given it.
+bool UnderPopup() {
+  const ImGuiContext& g = *GImGui;
+  if (g.OpenPopupStack.empty()) return false;
+  ImGuiWindow* popup = g.OpenPopupStack.back().Window;  // none until its first Begin
+  if (!popup || !(popup->Active || popup->WasActive)) return false;
+  return !g.CurrentWindow || !ImGui::IsWindowWithinBeginStackOf(g.CurrentWindow, popup);
+}
 ImFont* g_fonts[int(Font::kCount)] = {};
 NSVGrasterizer* g_rasterizer = nullptr;
 
@@ -811,7 +821,7 @@ bool TextField(const char* id, const ImRect& rect, std::string* value, size_t ma
                                           ImGuiInputTextFlags_CallbackEdit, LimitField, &limit);
   // A focus asked for this field (RequestFocus, from a column's up and down): given as Item() does; the field is an
   // item of Dear ImGui's own, which that does not see.
-  if (g_focus_request == item && (GImGui->ActiveId == 0 || GImGui->ActiveId == item)) {
+  if (g_focus_request == item && !UnderPopup() && (GImGui->ActiveId == 0 || GImGui->ActiveId == item)) {
     g_focus_request = 0;
     ImGui::SetFocusID(item, ImGui::GetCurrentWindow());
     if (g_focus_request_show) ImGui::SetNavCursorVisible(true);
@@ -870,7 +880,7 @@ ItemState Item(ImGuiID id, const ImRect& rect, bool enabled) {
   // The focus asked for this item: given now, with its window and its rectangle (ImGui moves the controller's focus
   // from that rectangle), and scrolled into view. Not while another item is held active (A still down on the tab or
   // the device that asked): ImGui would keep the focus there.
-  if (g_focus_request == id && (g.ActiveId == 0 || g.ActiveId == id)) {
+  if (g_focus_request == id && !UnderPopup() && (g.ActiveId == 0 || g.ActiveId == id)) {
     g_focus_request = 0;
     ImGui::SetFocusID(id, ImGui::GetCurrentWindow());
     if (g_focus_request_show) {
@@ -910,6 +920,7 @@ bool AnyGamepadButtonDown() {
 }
 
 void RequestFocus(ImGuiID id, bool show) {
+  if (UnderPopup()) return;
   g_focus_request = id;
   g_focus_request_show = show;
   g_focus_request_frames = 0;

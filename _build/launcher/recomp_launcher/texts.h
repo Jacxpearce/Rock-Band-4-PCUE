@@ -514,6 +514,83 @@ struct Texts {
   const char* dlc_remove_folder;        // the folder forgotten, its songs left where they are
   const char* dlc_remove_folder_title;
   const char* dlc_remove_folder_text;   // %s: the folder
+  // DLC > Marked songs (page_marked_songs.cpp).
+  const char* marked_title;
+  const char* marked_intro;
+  const char* marked_folder;
+  const char* marked_folder_refused;
+  const char* marked_empty;
+  const char* marked_removed;
+  const char* marked_was_moved;
+  const char* marked_was_deleted;
+  const char* marked_move;
+  const char* marked_move_one;
+  const char* marked_delete;
+  const char* marked_delete_one;
+  const char* marked_keep;
+  const char* marked_list_failed;
+  const char* marked_move_text;
+  const char* marked_move_action;
+  const char* marked_delete_text;
+  const char* marked_delete_action;
+  const char* marked_back_title;
+  const char* marked_back_text;
+  const char* marked_back_deleted_text;
+  const char* marked_back_action;
+  const char* marked_working;
+  const char* marked_done;
+  const char* marked_done_one;
+  const char* marked_failed;
+  const char* marked_game_runs;
+  const char* marked_wait;
+  const char* marked_row_goes;
+  const char* marked_row_kept;
+  const char* marked_row_moved;
+  const char* marked_row_deleted;
+  const char* marked_help;
+  const char* marked_clone_hero;
+  // DLC > Duplicate songs (page_duplicates.cpp).
+  const char* originals_delete;      // %d: the songs
+  const char* originals_delete_one;
+  const char* originals_text;        // %s: their names
+  const char* originals_more;        // %s: the names, %d: how many more
+  const char* originals_rest_one;
+  const char* originals_rest;        // %d: the songs without a known original
+  const char* originals_fact;
+  const char* dup_title;
+  const char* dup_intro;
+  const char* dup_scan;
+  const char* dup_scan_again;
+  const char* dup_scanning;     // %d: the songs read so far
+  const char* dup_not_scanned;
+  const char* dup_none;         // %d: the songs read
+  const char* dup_found;        // %d: the songs there more than once, %d: the songs read
+  const char* dup_guitar;
+  const char* dup_bass;
+  const char* dup_drums;
+  const char* dup_vocals;
+  const char* dup_no_parts;
+  const char* dup_charted_by;   // %s: who
+  const char* dup_no_charter;
+  const char* dup_charter;
+  const char* dup_unknown;
+  const char* dup_on_disc;
+  const char* dup_pack;
+  const char* dup_source;
+  const char* dup_album;
+  const char* dup_length;
+  const char* dup_size;
+  const char* dup_level;        // %d: 0 to 6
+  const char* dup_levels;       // the same, %d: how many voices
+  const char* dup_move_text;    // %s: the folder
+  const char* dup_delete_text;
+  const char* dup_all_one;
+  const char* dup_all;          // %d: the songs
+  const char* dup_row_goes;
+  const char* dup_row_stays;
+  const char* dup_row_disc;
+  const char* dup_same_number;
+  const char* dup_help;
   const char* dlc_install_there;        // the box: what is installed and converted goes into that folder
   const char* dlc_in_folder;  // after a package's size
   // An extracted copy of a package of the DLC folder (launchers before 3.16) and removing them.
@@ -1047,7 +1124,8 @@ struct Texts {
   const char* five_lane_button = "Fix Guitar Hero drums";
   const char* five_lane_text =
       "Guitar Hero drums have five lanes. Without \"five_lane_drums = True\" in its song.ini, a song's cymbals can come "
-      "out as toms. This looks through a folder of Clone Hero songs and adds the line where it is missing. You see how many "
+      "out as toms. This looks through a folder of Clone Hero songs and adds the line where it is missing, or turns it on in "
+      "songs that clearly have five lanes. You see how many "
       "songs before anything is changed.";
   const char* five_lane_clone_hero = "Look in my Clone Hero folder";
   const char* five_lane_choose = "Choose a folder\xE2\x80\xA6";

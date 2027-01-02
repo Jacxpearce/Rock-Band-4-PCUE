@@ -10,7 +10,7 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.5.3**
+**Latest version: 1.5.4**
 
 [Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
@@ -98,8 +98,9 @@ Up to **four players**, each with their own controller and instrument. Set them 
   Their original drum chart is kept with the converted song, so it still works in a copied add-on.
 - **Guitar Hero songs' drums:** a Clone Hero song from Guitar Hero World Tour or a later game is recognised even when its
   song.ini does not say that it has five lanes. **Fix Guitar Hero drums** (DLC → Clone Hero or Convert) adds the missing
-  `five_lane_drums = True` line to the songs of a folder; it shows how many first, and can be undone. A song without any
-  drum fills gets them when it is converted, so Overdrive can be started on the drums.
+  `five_lane_drums = True` line to the songs of a folder, and turns on one that is set to 0 or False in a song that plainly
+  has five lanes; it shows how many first, and can be undone. A song without any drum fills gets them when it is converted,
+  so Overdrive can be started on the drums.
 - **Five-lane drums** (Guitar Hero charts for Clone Hero) are converted to Pro Drums: yellow and orange are cymbals, blue
   and green are toms.
 - **Modern Fills:** a fourth choice of drum fills, in the game's own Instrument Options. As Static Fills, but the song's own
@@ -110,6 +111,8 @@ Up to **four players**, each with their own controller and instrument. Set them 
 
 - **Low latency audio** (Settings → General): the game takes your audio device for itself, so the sound comes sooner.
   Calibrate the audio again after changing it. **Output device** picks where it plays.
+- **Calibration in steps of 1 ms:** the audio and video numbers that you enter by hand on the game's calibration screen no
+  longer go in steps of 5.
 - **Surround sound:** 5.1 and 7.1 play when the device is set up as surround in Windows' sound settings, with low latency
   audio off.
 - **Stage Fireworks** (RB4PC Settings → Sound, or with the volumes in the Start menu): how loud the bangs on the stage are,
@@ -175,6 +178,8 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Convert customs:** Clone Hero songs, and Rock Band 3 and Rock Band 2 packages (`rb3con`, `rb2con`), become Rock Band 4
   songs, with character moods, camera cuts and lip-sync.
   Older Xbox 360 DLC that would not convert is rebuilt with Onyx first.
+- **Lights and camera cuts** are made for a converted song whose chart has none, or only a placeholder at its start.
+  Songs converted before get them when they are converted again.
 - **Your songs folder:** on the DLC tab, a tick box installs everything into the folder you chose (packages, Clone Hero
   songs, converted songs) instead of the game's `addcont`. **Remove folder** takes it out of the launcher; its files stay.
 - **Song sources:** the song list shows where each song comes from, such as Rock Band DLC by game, Rock Band Network,
@@ -182,6 +187,18 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **New songs:** sorted by song source, the song list starts with the songs you added last (up to 50), under "Newly
   Acquired". More than 50 added together go straight under their own source.
 - **Charter:** the chosen song shows who charted it, between the artist and your score.
+- **Song info and removing songs:** press Back (View, Select) on a song in the song list to see its album, year, length,
+  charter and difficulties, and to mark it for deletion. In the launcher, **DLC → Marked songs** moves the marked songs to
+  a folder or to the Recycle Bin, and can take them back. Removed songs stay away, also when they are made from the Clone
+  Hero folder again, until you take them back or convert them on the Convert tab.
+- **Deleting the originals too:** your own Clone Hero songs and packages are not touched, unless you choose **Delete with
+  originals**. It is there when the launcher knows what a song was converted from, and everything goes to the Recycle Bin.
+- **Renaming songs:** in that menu, Y gives the song another name, on the letters shown or typed on the keyboard. **+ Source**
+  adds where it is from, to tell two songs with one title apart. The song list has the new name when it is opened again. The
+  song's files are not changed, and saved without a name it gets its own one back.
+- **Duplicate songs:** **DLC → Duplicate songs** in the launcher finds the songs you have more than once, versions such as
+  "(2x Drums)" too, and shows each copy's instruments, charter and song pack. The ones you check are moved or deleted as the
+  marked songs are, and taken back there.
 - **Song search:** start typing in the song list and the search opens. Backspace deletes, and Enter finishes. Keys that
   play as a controller (Controls > Keyboard) only type once it is open.
 - **Stage Kit** (Settings → Stage Kit): lights in your room follow the song, as a Rock Band Stage Kit does: a WLED device, which
@@ -282,6 +299,12 @@ and `launcher_*.log` (the launcher).
   - stricter drum hits ([#90](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/90))
   - Stage Fireworks volume ([#91](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/91))
   - Guitar Hero songs' drums ([#92](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/92))
+  - a five_lane_drums line that is off turned on ([#96](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/96))
+  - no crackling as the menu music begins ([#97](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/97))
+  - no crash when the window is minimized ([#98](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/98))
+  - song info, renaming and marking songs for deletion ([#99](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/99))
+  - lights for songs with a placeholder light track ([#100](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/100))
+  - Duplicate songs, and songs made again that stay ([#101](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/101))
 - [carlallen](https://github.com/carlallen):
   - hid Get More Songs ([#8](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/8)),
   - fixed the black screen with sound ([#9](https://github.com/Jacxpearce/Rock-Band-4-PC/pull/9)),
@@ -291,7 +314,11 @@ and `launcher_*.log` (the launcher).
   - Vocal Overdrive Anytime ([#81](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/81)),
   - Modern Fills ([#86](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/86)),
   - the launcher's own file picker for controllers ([#87](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/87)),
-  - no crash in the part picker of songs with KEYS ([#88](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/88)).
+  - no crash in the part picker of songs with KEYS ([#88](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/88)),
+  - the disc's songs and genre names on the web page ([#93](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/93), [#94](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/94)),
+  - controller focus that stays in the launcher's popups ([#95](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/95)),
+  - calibration in steps of 1 ms ([#102](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/102)),
+  - locked clothes and instruments in the Rock Shop ([#103](https://github.com/Jacxpearce/Rock-Band-4-PCUE/pull/103)).
 - [gabrielofavero](https://github.com/gabrielofavero): the way to convert older Xbox 360 DLC, from their
   [rock-band-tools](https://github.com/gabrielofavero/rock-band-tools).
 - [Phaedrus88](https://github.com/Phaedrus88):

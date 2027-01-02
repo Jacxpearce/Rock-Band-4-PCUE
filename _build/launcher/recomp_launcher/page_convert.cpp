@@ -482,6 +482,7 @@ void App::PollCloneHero() {
 void App::StartConversion() {
   if (std::vector<ConvertSource> left = SongsLeft(conversion_.Get()); !left.empty()) convert_list_ = std::move(left);
   if (convert_list_.empty() || conversion_.Get().state == Conversion::State::kRunning) return;
+  for (ConvertSource& source : convert_list_) source.asked = true;
   const std::filesystem::path onyx = OnyxProgram(exe_dir_);
   const std::filesystem::path output = ConvertOutput(exe_dir_, dlc_library_);
   if (onyx.empty() || output.empty()) return;

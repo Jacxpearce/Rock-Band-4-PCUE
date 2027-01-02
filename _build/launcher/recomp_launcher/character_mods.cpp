@@ -3272,6 +3272,25 @@ void DecodeBc3(const uint8_t* block, uint8_t* out, size_t stride) {
 
 }  // namespace
 
+std::vector<GameFile> ReadGameFiles(const fs::path& exe_dir, const std::function<bool(const std::string&)>& wanted,
+                                    std::string* error) {
+  std::vector<GameFile> files;
+  try {
+    const ArkIndex index = ReadGameIndex(GameDataRoot(exe_dir));
+    constexpr std::string_view kRoot = "ps4/";
+    for (const auto& [full, entry] : index.by_path) {
+      if (!full.starts_with(kRoot)) continue;
+      const std::string path = full.substr(kRoot.size());
+      if (!wanted(path)) continue;
+      const Bytes bytes = index.Load(path);
+      files.push_back({path, std::string(bytes.begin(), bytes.end())});
+    }
+  } catch (const std::exception& e) {
+    if (error) *error = e.what();
+  }
+  return files;
+}
+
 std::optional<Rgba> GameLogo(const fs::path& exe_dir, bool rivals) {
   try {
     // A picture of the menus: its sizes at +0x84 (how many, then 20 bytes each), then each size's bytes after their

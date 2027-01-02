@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -52,6 +53,27 @@ CloneHeroScan ScanCloneHero(const std::filesystem::path& exe_dir, bool remove_ot
 int CloneHeroSongsOutside(const std::filesystem::path& exe_dir, const std::filesystem::path& folder);
 // The songs made (the index): their add-on folders' names and the songs' paths, UTF-8.
 std::vector<std::pair<std::string, std::string>> CloneHeroMadeSongs(const std::filesystem::path& exe_dir);
+// The song made into that add-on (its folder's name) is made again at the next reading, if its add-on is not there.
+void ForgetCloneHeroSong(const std::filesystem::path& exe_dir, const std::string& addon);
+// The files the game's converted songs were made from: of the library by its index, of any other by original.txt in its
+// add-on ("stamp<TAB>path", written when it is converted).
+void WriteOriginal(const std::filesystem::path& addon, const ConvertSource& source);
+class Originals {
+ public:
+  explicit Originals(const std::filesystem::path& exe_dir);
+  // The song's folder, .sng or rb3con that this add-on (addcont\...\<add-on>) was made from. Empty when it is not known,
+  // not there, or not surely that song any more: other files in it than when it was converted, other songs in its folder or
+  // package, an add-on of several songs, or another add-on made from it too.
+  std::filesystem::path Of(const std::filesystem::path& addon) const;
+
+ private:
+  struct Original {
+    std::string stamp, path;  // UTF-8
+  };
+  std::filesystem::path library_;
+  std::map<std::string, Original> by_addon_;  // the index
+  std::map<std::string, std::string> by_path_;
+};
 // Records what a conversion of the library made, and what failed (not tried again until it changes): while it runs too, as
 // a launcher closed or updated meanwhile would make them all again. `saved`: the numbers of the songs recorded already.
 void SaveCloneHeroIndex(const std::filesystem::path& exe_dir, const Conversion::Progress& made, std::set<size_t>& saved);

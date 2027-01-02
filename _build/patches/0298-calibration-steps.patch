@@ -1,0 +1,57 @@
+From 9cd93cbc4495ac9206ea4225e8f1b30812823baa Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 21:04:05 -0600
+Subject: [PATCH] rb4native: Calibration numbers in steps of 1 ms
+
+The audio and video numbers that are entered by hand on the game's calibration screen went from -300 to 300 ms in steps of
+5. They go in steps of 1, and the saved number is found in the list as it is, not rounded to a multiple of 5.
+---
+ src/rb4native/host/runtime.cpp | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/src/rb4native/host/runtime.cpp b/src/rb4native/host/runtime.cpp
+index 3f2475f8..376e0951 100644
+--- a/src/rb4native/host/runtime.cpp
++++ b/src/rb4native/host/runtime.cpp
+@@ -777,6 +777,30 @@ void PatchDrumNavigation() {
+     Log("drum navigation: on unless switched off in the game's settings");
+ }
+ 
++// The numbers of the game's calibration screen, the audio's and the video's, when they are entered by hand: every
++// millisecond from -300 to 300, not every fifth one. Its lists are filled at 0xDB0850; the entry that is chosen at first is
++// the saved number, which the game rounds to a multiple of 5 to find it.
++void PatchCalibrationSteps() {
++    constexpr const char* kWhat = "calibration steps";
++    // "imul rax, rax, 0x66666667; mov rdx, rax; sar rax, 33; shr rdx, 63; add eax, edx; mov rdx, [rdi+0x20];
++    // lea eax, [rax+rax*4]": only the load of the list's numbers stays. The audio's, then the video's.
++    for (const u64 chosen : {0xDB0E33ull, 0xDB13A9ull}) {
++        if (!PatchCode(chosen,
++                       {0x48, 0x69, 0xC0, 0x67, 0x66, 0x66, 0x66, 0x48, 0x89, 0xC2, 0x48, 0xC1, 0xF8, 0x21,
++                        0x48, 0xC1, 0xEA, 0x3F, 0x01, 0xD0, 0x48, 0x8B, 0x57, 0x20, 0x8D, 0x04, 0x80},
++                       {0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90,
++                        0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x48, 0x8B, 0x57, 0x20, 0x90, 0x90, 0x90},
++                       kWhat)) {
++            return;
++        }
++    }
++    // "add eax, 5" to the next entry's number.
++    for (const u64 step : {0xDB0DDFull, 0xDB1355ull}) {
++        if (!PatchCode(step, {0x83, 0xC0, 0x05}, {0x83, 0xC0, 0x01}, kWhat)) return;
++    }
++    Log("calibration: in steps of 1 ms");
++}
++
+ SYSV void GameExit() {
+     Log("the game called its exit function");
+     StageKitOff();
+@@ -913,6 +937,7 @@ void PrepareImage(const fs::path& game_folder) {
+     PatchFireworks();
+     PatchStore();
+     PatchDrumNavigation();
++    PatchCalibrationSteps();
+     PatchTrackSpeed();
+     PatchStartMenu();
+     PatchGuestPlayers();
+-- 
+2.43.0
+

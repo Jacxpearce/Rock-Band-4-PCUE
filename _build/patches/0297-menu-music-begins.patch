@@ -1,0 +1,146 @@
+From 8a542904684e66637c87d62ea4820cf62678c263 Mon Sep 17 00:00:00 2001
+From: Xyberlix <xyberlix@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 20:29:38 +0100
+Subject: [PATCH] No crackling as the menu music begins
+
+The menu music has an audio port of its own, opened after the first. The game feeds both together, a buffer each
+when the fullest has room, so the new one stayed emptier than the first by all that one had ready, and ran dry again
+and again until the silence had made up for it. A port that begins, or ran dry, now starts as full as the others. The
+log says how much of the sound was missing in the gaps, when the device was served late and when the sound was past
+full scale.
+---
+ src/rb4native/host/audio_exclusive.cpp | 31 ++++++++++++++++++++++----
+ src/rb4native/host/audio_queue.h       | 29 +++++++++++++++++++++++-
+ 2 files changed, 55 insertions(+), 5 deletions(-)
+
+diff --git a/src/rb4native/host/audio_exclusive.cpp b/src/rb4native/host/audio_exclusive.cpp
+index e26e5ee7..bfcfc04e 100644
+--- a/src/rb4native/host/audio_exclusive.cpp
++++ b/src/rb4native/host/audio_exclusive.cpp
+@@ -424,7 +424,12 @@ void Play(std::string wanted, bool exclusive, AudioQueue* queue, HANDLE opened,
+     const size_t channels = queue->Channels();
+     std::vector<float> mix, out, placed;
+     Resampler resampler(d.rate, channels);
+-    u64 gaps = 0, seen = 0, last_gap = 0;
++    u64 gaps = 0, gap_frames = 0, seen = 0, last_gap = 0, clipped = 0;
++    // The device's periods this thread came too late for: a gap that the queue knows nothing of.
++    using Clock = std::chrono::steady_clock;
++    Clock::time_point served{};
++    u32 late = 0;
++    double latest = 0;
+     u64 next_report = GetTickCount64() + 5000;
+     if (!exclusive) std::thread(WatchDefault).detach();
+     for (;;) {
+@@ -452,6 +457,15 @@ void Play(std::string wanted, bool exclusive, AudioQueue* queue, HANDLE opened,
+         }
+         BYTE* data = nullptr;
+         HRESULT result = WaitForSingleObject(d.event, 500) == WAIT_OBJECT_0 ? S_OK : AUDCLNT_E_DEVICE_INVALIDATED;
++        if (!d.shared && SUCCEEDED(result)) {
++            const Clock::time_point now = Clock::now();
++            const double period = d.frames * 1000.0 / d.rate, since = std::chrono::duration<double, std::milli>(now - served).count();
++            if (served != Clock::time_point{} && since > 1.8 * period) {
++                ++late;
++                latest = std::max(latest, since - period);
++            }
++            served = now;
++        }
+         UINT32 frames = d.frames;
+         if (d.shared && SUCCEEDED(result)) {
+             // One period each time one was taken; two are there only if Windows takes its period after it tells.
+@@ -499,13 +513,22 @@ void Play(std::string wanted, bool exclusive, AudioQueue* queue, HANDLE opened,
+         // Gaps in the sound, at most a line every five seconds.
+         if (GetTickCount64() >= next_report) {
+             next_report = GetTickCount64() + 5000;
+-            const u64 now = queue->Gaps();
++            const u64 now = queue->Gaps(), frames_now = queue->GapFrames();
+             if (now > gaps) {
+-                Log("%s: %llu gaps in the last seconds, the game's sound was not ready in time "
++                Log("%s: %llu gaps in the last seconds (%.1f ms of sound), the game's sound was not ready in time "
+                     "(rb4_audio_queue_ms = 3 or more helps)",
+-                    exclusive ? "low latency audio" : "audio", (unsigned long long)(now - gaps));
++                    exclusive ? "low latency audio" : "audio", (unsigned long long)(now - gaps),
++                    frames_now > gap_frames ? double(frames_now - gap_frames) / 48.0 : 0.0);
+             }
+             gaps = now;
++            gap_frames = frames_now;
++            if (late) Log("low latency audio: the device waited %u times in the last seconds, %.1f ms at most", late, latest);
++            late = 0;
++            latest = 0;
++            if (const u64 cut = queue->Clipped(); cut > clipped) {
++                Log("audio: %llu samples in the last seconds were louder than the device can play", (unsigned long long)(cut - clipped));
++                clipped = cut;
++            }
+         }
+     }
+ }
+diff --git a/src/rb4native/host/audio_queue.h b/src/rb4native/host/audio_queue.h
+index 73566643..28b50d7f 100644
+--- a/src/rb4native/host/audio_queue.h
++++ b/src/rb4native/host/audio_queue.h
+@@ -92,11 +92,23 @@ public:
+             ++source->gaps;
+             source->gap_frames += source->dry;
+         }
++        const bool empty = !source->fed || (source->dry && source->Frames() == 0);
+         source->mixed = 0;
+         source->dry = 0;
+         source->fed = true;
+         source->samples.erase(source->samples.begin(), source->samples.begin() + ptrdiff_t(source->read));
+         source->read = 0;
++        // The game feeds its ports together, each buffer when the fullest has room: one that begins (the menu music's,
++        // opened after the first) or ran dry would stay that much emptier than the others, and run dry again and again
++        // until the silence has made up for it. It gets that silence before its first samples.
++        if (empty) {
++            size_t most = 0;
++            for (const Source& s : m_sources) {
++                if (&s != source && s.fed && !s.closed) most = std::max(most, s.Frames());
++            }
++            most = std::min(most, m_reserve + frames);
++            if (most > frames) source->samples.insert(source->samples.end(), (most - frames) * m_channels, 0.0f);
++        }
+         source->samples.insert(source->samples.end(), samples, samples + frames * m_channels);
+     }
+ 
+@@ -135,9 +147,15 @@ public:
+             }
+         }
+         m_room.notify_all();
+-        for (size_t i = 0; i < frames * channels; ++i) out[i] = std::clamp(out[i], -1.0f, 1.0f);
++        for (size_t i = 0; i < frames * channels; ++i) {
++            m_clipped += std::abs(out[i]) > 1.0f;
++            out[i] = std::clamp(out[i], -1.0f, 1.0f);
++        }
+     }
+ 
++    /// The samples past full scale so far, cut there. Asked by Mix's own thread.
++    uint64_t Clipped() const { return m_clipped; }
++
+     /// The gaps of all sources so far.
+     uint64_t Gaps() {
+         std::lock_guard lock(m_mutex);
+@@ -146,6 +164,14 @@ public:
+         return gaps;
+     }
+ 
++    /// How much was missing in them, in frames.
++    uint64_t GapFrames() {
++        std::lock_guard lock(m_mutex);
++        uint64_t frames = 0;
++        for (const Source& s : m_sources) frames += s.gap_frames;
++        return frames;
++    }
++
+ private:
+     std::mutex m_mutex;
+     std::condition_variable m_room;
+@@ -154,6 +180,7 @@ private:
+     size_t m_pace = 0;
+     std::chrono::steady_clock::time_point m_taken{};  // when the device took its last ones
+     size_t m_channels = 2;
++    uint64_t m_clipped = 0;
+ };
+ 
+ /// The game's 48 kHz at the device's rate, a period at a time: a windowed sinc of 48 taps, half a millisecond late.
+-- 
+2.43.0
+

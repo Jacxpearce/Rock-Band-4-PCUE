@@ -41,7 +41,7 @@ std::string Stamp(const ConvertSource& source) {
     bytes += size;
     newest = std::max<int64_t>(newest, time.time_since_epoch().count());
   };
-  if (source.sng) {
+  if (source.sng || source.con) {
     add(source.path);
   } else {
     for (fs::directory_iterator it(source.path, ec), end; !ec && it != end; it.increment(ec)) {
@@ -169,6 +169,18 @@ std::string ReadMark(const fs::path& addon, Entry& entry) {
   if (second == std::string::npos) return {};
   entry = {line.substr(0, first), Utf8(addon.filename()), line.substr(first + 1, second - first - 1)};
   return Content(entry.stamp) + '\t' + line.substr(second + 1);
+}
+
+// Whether the song's add-on was made again since, from another file that is still there (original.txt): on the Convert tab.
+bool MadeElsewhere(const fs::path& exe_dir, const std::string& song, const std::string& folder) {
+  if (folder.empty()) return false;
+  const fs::path addon = FindAddOnAnywhere(exe_dir, PathOfUtf8(folder));
+  if (addon.empty()) return false;
+  std::string line;
+  std::getline(std::ifstream(addon / "original.txt", std::ios::binary), line);
+  const size_t tab = line.find('\t');
+  std::error_code ec;
+  return tab != std::string::npos && line.substr(tab + 1) != song && fs::exists(PathOfUtf8(line.substr(tab + 1)), ec);
 }
 
 }  // namespace
@@ -337,7 +349,9 @@ CloneHeroScan ScanCloneHero(const fs::path& exe_dir, bool remove_others) {
       ++it;
       continue;
     }
-    if (!other || !it->second.folder.empty()) {
+    if (MadeElsewhere(exe_dir, it->first, it->second.folder)) {
+      Log("clone hero: %s is gone, but its add-on %s is made from another file now: it stays", it->first.c_str(), it->second.folder.c_str());
+    } else if (!other || !it->second.folder.empty()) {
       RemoveSong(exe_dir, it->first, it->second.folder);
       ++scan.removed;
     }
@@ -355,6 +369,61 @@ std::vector<std::pair<std::string, std::string>> CloneHeroMadeSongs(const fs::pa
     if (!entry.folder.empty()) made.emplace_back(entry.folder, song);
   }
   return made;
+}
+
+void ForgetCloneHeroSong(const fs::path& exe_dir, const std::string& addon) {
+  Index index = LoadIndex(exe_dir);
+  if (addon.empty() || !FindAddOnAnywhere(exe_dir, PathOfUtf8(addon)).empty()) return;
+  if (std::erase_if(index, [&](const auto& song) { return song.second.folder == addon; })) SaveIndex(exe_dir, index);
+}
+
+void WriteOriginal(const fs::path& addon, const ConvertSource& source) {
+  std::ofstream(addon / "original.txt", std::ios::binary | std::ios::trunc) << Stamp(source) << '\t' << Utf8(source.path) << '\n';
+}
+
+Originals::Originals(const fs::path& exe_dir) : library_(CloneHeroFolder(exe_dir)) {
+  for (const auto& [song, entry] : LoadIndex(exe_dir)) {
+    if (entry.folder.empty()) continue;
+    by_addon_[entry.folder] = {entry.stamp, song};
+    by_path_[song] = entry.folder;
+  }
+}
+
+fs::path Originals::Of(const fs::path& addon) const {
+  std::error_code ec;
+  const std::string name = Utf8(addon.filename());
+  if (std::distance(fs::directory_iterator(addon / "songs", ec), fs::directory_iterator()) != 1 || ec) return {};
+  Original original;
+  if (const auto known = by_addon_.find(name); known != by_addon_.end()) {
+    original = known->second;
+  } else {
+    std::string line;
+    std::getline(std::ifstream(addon / "original.txt", std::ios::binary), line);
+    const size_t tab = line.find('\t');
+    if (tab == std::string::npos) return {};
+    original = {line.substr(0, tab), line.substr(tab + 1)};
+  }
+  if (const auto other = by_path_.find(original.path); other != by_path_.end() && other->second != name) return {};
+  ConvertSource source;
+  source.path = PathOfUtf8(original.path);
+  if (!source.path.is_absolute() || source.path.filename().empty()) return {};
+  if (fs::is_directory(source.path, ec)) {
+    // A song's own folder: with its song.ini, not the library's or one with it in it, and without other songs in it.
+    if (!fs::is_regular_file(source.path / "song.ini", ec) || source.path == source.path.root_path()) return {};
+    if (!library_.empty() && (fs::equivalent(source.path, library_, ec) || IsIn(library_, source.path))) return {};
+    for (fs::directory_iterator it(source.path, ec), end; !ec && it != end; it.increment(ec)) {
+      std::error_code inner;
+      if (it->is_directory(inner) && !FindConvertSources(it->path()).empty()) return {};
+    }
+    if (ec) return {};
+  } else if (fs::is_regular_file(source.path, ec)) {
+    source.sng = source.path.extension() == ".sng" || source.path.extension() == ".SNG";
+    source.con = !source.sng;
+    if (source.con && ReadPackageFiles(source.path, ".mid").size() != 1) return {};  // (a package of several songs)
+  } else {
+    return {};
+  }
+  return Content(Stamp(source)) == Content(original.stamp) ? source.path : fs::path();
 }
 
 void SaveCloneHeroIndex(const fs::path& exe_dir, const Conversion::Progress& made, std::set<size_t>& saved) {

@@ -79,6 +79,15 @@ bool AssignCostumes(const std::filesystem::path& exe_dir, Library& library, std:
 // without the clear space around it; nullopt if they are not there or cannot be read.
 std::optional<Rgba> GameLogo(const std::filesystem::path& exe_dir, bool rivals);
 
+// The files in the game's archives whose path `wanted` takes ("songs/panama/panama.songdta_ps4"), each with its bytes.
+// `error` (English) says why some or all are missing. Any thread.
+struct GameFile {
+  std::string path;
+  std::string bytes;
+};
+std::vector<GameFile> ReadGameFiles(const std::filesystem::path& exe_dir,
+                                    const std::function<bool(const std::string&)>& wanted, std::string* error);
+
 // The build (mods\main_ps4.hdr and mods\mods_ps4_0.ark), on a thread of its own. With no character on, the two files
 // are deleted. Each character's error is set by it (empty when built).
 class Build {

@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace launcher::web {
@@ -29,7 +30,8 @@ enum Part { kGuitar, kBass, kDrums, kVocals, kPartCount };
 
 struct Song {
   std::string name;  // the short name
-  std::string title, artist, album, genre;
+  std::string title, artist, album;
+  std::string genre;   // its name ("Southern Rock"), not its code
   std::string source;  // the name of where it comes from ("Rock Band 3", "Customs")
   std::string pack;    // the title of its add-on, when that one has several songs
   int year = 0;        // 0: not told
@@ -52,11 +54,19 @@ struct Library {
 // The record's song; false when it is not one. `file_name`: the file's name without its extension.
 bool ParseSong(const std::string& record, const std::string& file_name, Song* song, std::string* source_code);
 
-// Every song of the game's folder: its own (assets\), its add-ons (addcont\) and those of the player's folder that are
-// on (rb4_addons.txt). Takes seconds: on a thread of its own; `stop` ends it early. `source_name`: a source code's name.
+// The files in the game's archives whose path the function given takes, as path and bytes.
+using ArchiveReader =
+    std::function<std::vector<std::pair<std::string, std::string>>(const std::function<bool(const std::string&)>&)>;
+
+// Every song of the game's folder: its own (assets\: the disc's, in its archives, and those of Rivals when that add-on
+// is there), its add-ons (addcont\) and those of the player's folder that are on (rb4_addons.txt). Takes seconds: on a
+// thread of its own; `stop` ends it early. `source_name`: a source code's name.
 std::shared_ptr<const Library> ReadLibrary(const std::filesystem::path& exe_dir, const std::string& title_id,
                                            const std::function<std::string(const std::string&)>& source_name,
-                                           const std::atomic<bool>& stop);
+                                           const ArchiveReader& read_archives, const std::atomic<bool>& stop);
+
+// The title of an add-on, from its param.sfo, on one line; empty when it has none.
+std::string AddOnTitle(const std::filesystem::path& addon);
 
 // `text` as UTF-8: as it is when it is already, else read as Latin-1.
 std::string ValidUtf8(const std::string& text);

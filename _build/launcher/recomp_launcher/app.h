@@ -34,6 +34,8 @@
 #include "dlc.h"
 #include "expert_plus_charts.h"
 #include "install.h"
+#include "duplicates.h"
+#include "marked_songs.h"
 #include "mod_packs.h"
 #include "module.h"
 #include "picture.h"
@@ -888,6 +890,40 @@ class App {
   // library's folder and each top folder's source) and Convert (Page::kDlcCustom: the songs to convert).
   void CloneHeroBoard(const ImRect& window);
   void ConvertBoard(const ImRect& window);
+  // Its Marked songs (marked_songs.h, page_marked_songs.cpp): those marked in the game, and those taken out of it.
+  void MarkedSongsBoard(const ImRect& window);
+  void BrowseRemovedFolder();
+  void ReadMarked();
+  void PollMarkedSongs();
+  void MoveMarkedSongs(bool recycle, bool originals = false);  // those with their check
+  // What is asked before songs are deleted with the files they were converted from; of these, those that are known.
+  std::string OriginalsText(const std::vector<std::string>& originals, size_t songs) const;
+  std::map<std::string, std::string> marked_originals_;  // the marked songs' folders, and their originals ("": not known)
+  void KeepMarkedSong(int id);         // off the list
+  std::vector<MarkedSong> marked_songs_;
+  std::vector<RemovedSong> removed_songs_;
+  std::set<int> marked_unchecked_;  // their numbers
+  std::filesystem::path marked_folder_;
+  std::chrono::steady_clock::time_point marked_read_at_;
+  std::shared_ptr<DialogResult> marked_dialog_ = std::make_shared<DialogResult>();
+  std::string marked_notice_;
+  std::vector<std::string> marked_failed_;
+  bool marked_error_ = false;
+  int marked_total_ = 0;
+  std::atomic<int> marked_progress_{0};
+  std::future<SongsMoved> marked_work_;  // after the counter: its thread uses it
+  bool AddOnsBusy() const;  // the game plays, or the launcher reads or writes the add-ons: nothing is moved then
+  // And its Duplicate songs (duplicates.h, page_duplicates.cpp): looked for when asked, and moved or deleted as the marked
+  // ones are, their folder, work and notices the same.
+  void DuplicatesBoard(const ImRect& window);
+  void ScanDuplicates();
+  void MoveDuplicates(bool recycle, bool originals = false);  // those with their check
+  DuplicateScan duplicates_;
+  bool duplicates_known_ = false;             // looked for at least once
+  std::set<std::string> duplicates_checked_;  // the copies' folders
+  std::atomic<int> duplicates_read_{0};
+  std::atomic<bool> duplicates_stop_{false};
+  std::future<DuplicateScan> duplicates_scan_;  // after what its thread uses
   std::vector<std::string> clone_hero_folders_;              // the library's top folders, read when its folder changes
   std::map<std::string, std::string> clone_hero_sources_;    // folder -> source typed (UTF-8)
   std::string clone_hero_sources_for_;                       // the library folder they were read for (UTF-8)

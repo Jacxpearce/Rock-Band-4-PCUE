@@ -313,14 +313,15 @@ bool App::Busy() const {
   return listen_bind_ >= 0 || pad_listen_ >= 0 || song_listen_ >= 0 || midi_listen_ >= 0 || midi_kit::Open() || whammy_cal_.step != WhammyCalibration::kOff ||
          FocusRequested() ||
          Animating() || BackdropBusy() || top_pill_moving_ ||
-         (focus_page_ && !installing_ && profile_dialog_ == ProfileDialog::kNone) || controls_focus_mapping_ ||
+         (focus_page_ && !installing_ && profile_dialog_ == ProfileDialog::kNone &&
+          !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) || controls_focus_mapping_ ||
          std::chrono::steady_clock::now() < notice_until_ || achievements_loading_.valid() ||
          std::chrono::steady_clock::now() < settings_moving_until_ ||
          profile_games_loading_.valid() ||
          hue_.Running() || game_running_ || (page_ == Page::kOnlineTab && settings_.o.online_play) || update_check_.valid() || updating || dlc_scan_.valid() || dlc_listing_.valid() ||
          dlc_freeing_.valid() || dlc_free_confirm_ || dlc_search_.valid() ||
          dlc_install_.Get().state == DlcInstall::State::kRunning || mic_meter_.stream || preparing_ ||
-         five_lane_search_.valid() || five_lane_change_.valid() ||
+         five_lane_search_.valid() || five_lane_change_.valid() || marked_work_.valid() || duplicates_scan_.valid() ||
          mod_packs_scan_.valid() || mod_pack_adding_.valid() ||
          mod_pack_preparation_.Get().state == ModPackPreparation::State::kRunning ||
          convert_scan_.valid() || conversion_.Get().state == Conversion::State::kRunning ||
@@ -362,6 +363,8 @@ std::string App::BusyReasons() const {
           mod_pack_preparation_.Get().state == ModPackPreparation::State::kRunning,
       "the mod packs");
   add(five_lane_search_.valid() || five_lane_change_.valid(), "the Guitar Hero drums");
+  add(marked_work_.valid(), "the marked songs");
+  add(duplicates_scan_.valid(), "the search for duplicate songs");
   add(convert_scan_.valid() || conversion_.Get().state == Conversion::State::kRunning, "the Convert tab");
   for (const char* name : module_->BusyWith()) add(true, name);
   add(mic_meter_.stream != nullptr, "the microphone's meter");
@@ -751,7 +754,8 @@ const char* PageName(Page page) {
       "Settings: Stage Kit", "Settings: Updates", "Settings: Saves",
       "Profiles",       "Profile",       "Profile: a game",   "Profile: edit",
       "DLC: Import",    "DLC: a game",   "DLC: Custom",   "DLC: Custom characters", "DLC: Custom songs",
-      "Convert",        "Controls: Glyphs", "Mods: Characters", "Online"};
+      "Convert",        "Controls: Glyphs", "Mods: Characters", "Online", "DLC: Marked songs",
+      "DLC: Duplicate songs"};
   static_assert(std::size(kNames) == size_t(Page::kCount));
   return page < Page::kCount ? kNames[int(page)] : "?";
 }
@@ -777,6 +781,9 @@ void App::WaitForTasks() {
   five_lane_stop_ = true;
   WaitLogged(five_lane_search_, "the search for Guitar Hero drums");
   WaitLogged(five_lane_change_, "the Guitar Hero drums' change");
+  WaitLogged(marked_work_, "the marked songs");
+  duplicates_stop_ = true;
+  WaitLogged(duplicates_scan_, "the search for duplicate songs");
   WaitLogged(convert_scan_, "the Convert tab's search");
   WaitLogged(clone_hero_scan_, "the Clone Hero library's reading");
   expert_plus_charts_.Stop();
@@ -978,6 +985,7 @@ void App::FrameContents(ImVec2 size) {
   PollHue();
   PollDlc();
   PollFiveLanes();
+  PollMarkedSongs();
   PollModPacks();
   PollConvert();
   PollCloneHero();
@@ -1076,6 +1084,8 @@ void App::FrameContents(ImVec2 size) {
     case Page::kDlcCustom:
     case Page::kDlcCustomCharacters:
     case Page::kDlcCustomSongs:
+    case Page::kDlcMarked:
+    case Page::kDlcDuplicates:
       if (board) {
         BoardPage(size);
       } else {
@@ -1151,8 +1161,9 @@ void App::FrameContents(ImVec2 size) {
   ImGuiContext& g = *GImGui;
   // Up from the page's top (nothing above in the page) reaches the header, at its current tab; down from the header
   // with nothing found goes back to the page's control. ImGui does not score the header's controls from the page's,
-  // nor the page's from the header's (sibling windows).
-  if (g.NavMoveScoringItems && g.NavMoveResultLocal.ID == 0 && g.NavMoveResultLocalVisible.ID == 0 &&
+  // nor the page's from the header's (sibling windows). Not under a popup: a move that finds nothing there stays in it.
+  const bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
+  if (!popup && g.NavMoveScoringItems && g.NavMoveResultLocal.ID == 0 && g.NavMoveResultLocalVisible.ID == 0 &&
       g.NavMoveResultOther.ID == 0) {
     bool in_header = std::find(header_items_.begin(), header_items_.end(), g.NavId) != header_items_.end();
     if (g.NavMoveDir == ImGuiDir_Up && !in_header && header_focus_) {
@@ -1166,7 +1177,6 @@ void App::FrameContents(ImVec2 size) {
   // The controller's shortcuts: LB/RB change the tab, Start plays, B goes back to Play (on Play it quits), Y on Play
   // opens Donate. Not while a list is open (B closes it) or a key is being assigned.
   static bool popup_was_open = false;
-  bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
   // The controller's buttons are ImGui's state, not events: one just assigned on the Gamepad page still looks
   // pressed. It does nothing until all are up.
   if (pad_release_wait_ && !AnyGamepadButtonDown()) {
@@ -1223,7 +1233,8 @@ void App::FrameContents(ImVec2 size) {
   // A page with nothing to focus (the Play page without the game's files) gives up after 30 frames: the request kept
   // the launcher busy, drawing at the display's rate (launcher 3.11.1).
   // Nor under a dialog, whose own control has it.
-  if (focus_page_ && profile_dialog_ == ProfileDialog::kNone && drawn == page_ && (page_focus_ || ++focus_page_wait_ > 30)) {
+  if (focus_page_ && !popup && profile_dialog_ == ProfileDialog::kNone && drawn == page_ &&
+      (page_focus_ || ++focus_page_wait_ > 30)) {
     if (page_focus_) {
       // Shown when a controller is connected or was used (the page opened with the mouse shows none).
       RequestFocus(page_focus_, gamepad_used_ || SDL_HasGamepad());
@@ -1256,6 +1267,12 @@ void App::FrameContents(ImVec2 size) {
     profile_notice_error_ = false;
   }
 #ifdef GAME_PS4_TITLE_ID
+  // Nor while marked songs are moved: a matter of seconds, and the page says how far.
+  if (result_ == Result::kPlay && marked_work_.valid()) {
+    result_ = Result::kNone;
+    Log("Play: not while the marked songs are moved");
+    if (page_ != Page::kDlcDuplicates) Navigate(Page::kDlcMarked, false);
+  }
   // Not while the characters are read or built: the game would read half-written files. Play waits (PollCharacters
   // starts it).
   if (result_ == Result::kPlay && (characters_read_.valid() || characters_build_.Running())) {
