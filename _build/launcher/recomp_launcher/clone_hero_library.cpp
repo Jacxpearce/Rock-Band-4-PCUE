@@ -171,6 +171,18 @@ std::string ReadMark(const fs::path& addon, Entry& entry) {
   return Content(entry.stamp) + '\t' + line.substr(second + 1);
 }
 
+// Whether the song's add-on was made again since, from another file that is still there (original.txt): on the Convert tab.
+bool MadeElsewhere(const fs::path& exe_dir, const std::string& song, const std::string& folder) {
+  if (folder.empty()) return false;
+  const fs::path addon = FindAddOnAnywhere(exe_dir, PathOfUtf8(folder));
+  if (addon.empty()) return false;
+  std::string line;
+  std::getline(std::ifstream(addon / "original.txt", std::ios::binary), line);
+  const size_t tab = line.find('\t');
+  std::error_code ec;
+  return tab != std::string::npos && line.substr(tab + 1) != song && fs::exists(PathOfUtf8(line.substr(tab + 1)), ec);
+}
+
 }  // namespace
 
 fs::path CloneHeroFolder(const fs::path& exe_dir) {
@@ -337,7 +349,9 @@ CloneHeroScan ScanCloneHero(const fs::path& exe_dir, bool remove_others) {
       ++it;
       continue;
     }
-    if (!other || !it->second.folder.empty()) {
+    if (MadeElsewhere(exe_dir, it->first, it->second.folder)) {
+      Log("clone hero: %s is gone, but its add-on %s is made from another file now: it stays", it->first.c_str(), it->second.folder.c_str());
+    } else if (!other || !it->second.folder.empty()) {
       RemoveSong(exe_dir, it->first, it->second.folder);
       ++scan.removed;
     }

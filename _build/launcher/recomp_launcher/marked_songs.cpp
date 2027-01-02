@@ -287,6 +287,8 @@ SongsMoved TakeSongsAway(const fs::path& exe_dir, const std::vector<MarkedSong>&
     if (failed.empty() && !original.empty()) {
       const bool gone = ToRecycleBin(original);
       if (!gone) result.failed.push_back(label + ": it is out of the game, but its original could not be deleted: " + Utf8(original));
+      // The library is not to look for it any more: it would take its add-on away, were the song converted again.
+      if (gone) ForgetCloneHeroSong(exe_dir, Utf8(addon.filename()));
       Log("marked songs: %s: its original %s%s", label.c_str(), Utf8(original).c_str(), gone ? ": to the Recycle Bin" : " could not be deleted");
     }
     Log("marked songs: %s: %s%s", label.c_str(), failed.empty() ? (recycle ? "to the Recycle Bin" : "moved") : "not moved: ", failed.c_str());
