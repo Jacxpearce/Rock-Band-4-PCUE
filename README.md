@@ -10,9 +10,9 @@
   <a href="https://discord.gg/GzQ2yq6QhM"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord: join the server" title="Join the Discord server"></a>
 </p>
 
-**Latest version: 1.5.4**
+**Latest version: 1.5.5**
 
-[Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
+[Install](#install) · [Graphics](#graphics) · [Instruments](#instruments-and-controls) · [Start menu](#options-in-the-start-menu) · [Online](#online) · [Songs and characters](#songs-and-characters) · [Made for PC](#made-for-pc) · [Problems](#found-a-problem) · [Credits](#credits) · [Building](#for-developers)
 
 > [!IMPORTANT]
 > **The game is not included.** This project and its releases contain no game code, data, art or keys. You need your
@@ -33,7 +33,8 @@
 4. **Press Play.**
 
 **Updating:** Settings → **Updates** installs new releases in place and keeps your game, add-ons, saves and settings.
-Turn on **Get beta versions** there to get the test builds too: the releases marked **Pre-release** on this page.
+Turn on **Get beta versions** there to get the test builds too: the releases marked **Pre-release** on this page. You can
+go back to an older version there as well; your saves are backed up first.
 
 | You need | |
 |---|---|
@@ -74,7 +75,7 @@ Up to **four players**, each with their own controller and instrument. Set them 
 | **Guitars** | Solo frets, whammy and tilt, with calibration for whammy and tilt. PS3 and Wii Rock Band guitars and PS3 Guitar Hero guitars work plugged in: choose Guitar as the instrument. The PS4 Stratocaster and Jaguar work over Bluetooth. Guitar Hero Live guitars play their six frets as five, and Rock Band 3 keyboards play as a guitar (C to G are the frets). |
 | **Drums** | Drum kits and MIDI kits, Pro Drums included. PS3, Wii and PS4 kits work plugged in: choose Drums as the instrument. |
 | **Vocals** | Choose the microphone and check its level. |
-| **Keyboard** | Guitar, drums and vocals each keep their own keys. Up to four players can share one keyboard. |
+| **Keyboard** | Guitar, drums and vocals each keep their own keys. Any of them can be unbound. Up to four players can share one keyboard. |
 | **Mouse** | In the game's menus: point at something to mark it, left click chooses, right click goes back, the wheel scrolls, and a list's bar can be dragged. |
 
 **Guitar**
@@ -94,6 +95,10 @@ Up to **four players**, each with their own controller and instrument. Set them 
   lane, then hit the pad.
 - In the menus, hit the green pad again and again (a roll) where the game wants green held, as to ready up online.
 - Each pad can have its own lightest hit, and hits that one pad sets off on another can be ignored.
+- **Swap drum pads and cymbals** (Settings → General): for a kit or an adapter whose pads play as cymbals.
+- A note can be hit up to 100 ms late, and an extra kick breaks the combo unless it is the pedal's own bounce.
+- The end of a drum fill asks for one cymbal only, the green one that starts Overdrive. With Modern Fills (below) the song's
+  own notes stay.
 - **Expert+:** converted Clone Hero songs with notes for a second kick pedal get an Expert+ row under Expert.
   Their original drum chart is kept with the converted song, so it still works in a copied add-on.
 - **Guitar Hero songs' drums:** a Clone Hero song from Guitar Hero World Tour or a later game is recognised even when its
@@ -115,6 +120,9 @@ Up to **four players**, each with their own controller and instrument. Set them 
   longer go in steps of 5.
 - **Surround sound:** 5.1 and 7.1 play when the device is set up as surround in Windows' sound settings, with low latency
   audio off.
+- **Menu music** (Settings → General): the game's own choice, the original songs, those of Rivals, all of them shuffled, or
+  songs from your own library.
+- **Star sound** (Settings → General): the ding for each star can be turned off.
 - **Stage Fireworks** (RB4PC Settings → Sound, or with the volumes in the Start menu): how loud the bangs on the stage are,
   60% at first.
 
@@ -137,6 +145,7 @@ They are in the main menu too: Settings > **RB4PC Settings**.
   Performance Mode, the main menu's theme, and the logo: one of Rock Band 4 PC's five, or the game's own Rock Band 4 or
   Rivals one.
 - **Graphics:** the settings from the main menu's Settings > Graphics that need no restart.
+- **Hide Activity Box:** the box at the top right of the main menu. Shown by default; also in the launcher, Settings → General.
 - **Lyrics Color:** the color of the karaoke lyrics as they are sung.
 - **Skip Song Outro** (Gameplay > More Options): back to the Music Library at once after a song, without the closing shot.
   Off by default. Online the shot always plays.
@@ -174,10 +183,12 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
 - **Your Clone Hero library:** choose your folder once, and its songs (folders or `.sng`) are added to the game. New and
   changed songs are added when the launcher starts, and deleted ones are removed. A big library takes a while the first time.
 - **Control the game from a phone** (Settings > General > Remote control, off by default): scan the QR code to pause,
-  search songs, fill the queue and vote for the next song. Songs played offline only, and only from your own network.
+  search songs, fill the queue and vote for the next song. It shows who plays and their profiles too. Songs played offline
+  only, and only from your own network. The QR code holds a key; anybody on your network can open the page without it only if
+  you allow that there. Windows may ask about its firewall the first time.
 - **Convert customs:** Clone Hero songs, and Rock Band 3 and Rock Band 2 packages (`rb3con`, `rb2con`), become Rock Band 4
   songs, with character moods, camera cuts and lip-sync.
-  Older Xbox 360 DLC that would not convert is rebuilt with Onyx first.
+  Older Xbox 360 DLC that would not convert is rebuilt with Onyx first. Converting stops before your drive is full.
 - **Lights and camera cuts** are made for a converted song whose chart has none, or only a placeholder at its start.
   Songs converted before get them when they are converted again.
 - **Your songs folder:** on the DLC tab, a tick box installs everything into the folder you chose (packages, Clone Hero
@@ -205,18 +216,28 @@ Play with friends, thanks to [shreddingvegeta](https://github.com/shreddingveget
   can turn on and off with the game, or a program that takes its commands from the network, such as [StageKitPied](https://github.com/Blasteroids/StageKitPied).
   [How to build and set it up](STAGE_KIT.md).
 - **Philips Hue** (Settings → Stage Kit): your Hue lights follow the song too, through their bridge. [How to set it up](PHILIPS_HUE.md).
-- **Lyrics on screen** (Settings → General): karaoke while you play, for songs with vocals.
+- **Lyrics on screen** (Settings → General): karaoke while you play, for songs with vocals. Choose the game's own font, a box
+  behind the words, and one line or two.
 - **Song title stays on screen** (Settings → General): the title and artist, for the whole song.
 - **Custom characters:** add Guitar Hero World Tour: Definitive Edition character mods on the **Mods** tab, about ten at
   once. Pick the character's costume in the Rock Shop, then wear head 6 (female) or head 7 (male) and the Messy Short hair.
-- **Rock Shop: everything unlocked** (Settings → General): every outfit piece, instrument and track skin free.
+- **Rock Shop: everything unlocked** (Settings → General): every outfit piece, instrument and track skin free, also those
+  that needed a PlayStation unlock.
 - **Venues: all unlocked** (Settings → General): the venues that Rockudrama opens, open from the start. On by default.
 
 ## Made for PC
 
+- **Profiles:** each of the four players can have their own, with their name, saves and trophies. Player 1 plays with the
+  launcher's current profile; give players 2 to 4 theirs on the **Controls** tab. In the game, Start > Change profile changes
+  it (player 1 offline only). A player without one is a guest.
+- **Save backups** (Settings → Saves): your saves are copied when you press Play, if they changed. Restore one, or pin it to
+  keep it for good.
 - **Trophies** unlock in the game and show in the launcher.
 - **Discord status** shows the song and artist you are playing.
 - **Your name in the game** is the launcher's profile name.
+- **Skip the intro** (Settings → General): the game opens on its title screen.
+- **The launcher** is in English, German, French, Spanish and Italian (the newest pages are in English only), runs in a window
+  or in full screen, and works with a controller, choosing files and folders too. Its Home page has a choice of logos.
 - **On-screen buttons** show the fret colors, or the buttons of your controller.
 - **Main menu:** Quit Game is at the bottom, and Get More Songs is gone, since there is no PlayStation Store on PC. So are
   Get More Songs in the song list and the DLC suggestions in the results after a song.
